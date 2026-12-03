@@ -1,0 +1,15 @@
+# Binaries
+/transpane
+/transpane-cli
+*.exe
+/bin/
+/build/bin/
+
+# Wails / frontend
+frontend/node_modules/
+frontend/dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

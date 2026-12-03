@@ -1,0 +1,134 @@
+// Package config loads and saves transpane's settings.
+//
+// The file lives in transpane's OWN folder and is never shared with
+// deepl-cli or any other program:
+//
+//	Linux:   $XDG_CONFIG_HOME/transpane/config.json (~/.config/transpane/…)
+//	Windows: %AppData%\transpane\config.json
+//	macOS:   ~/Library/Application Support/transpane/config.json
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
+
+const AppName = "transpane"
+
+// Config holds every user setting. JSON keys are stable: renaming one
+// loses the user's value.
+type Config struct {
+	DeepL   DeepL   `json:"deepl"`
+	OCR     OCR     `json:"ocr"`
+	Window  Window  `json:"window"`
+	Display Display `json:"display"`
+}
+
+type DeepL struct {
+	APIKey     string `json:"api_key"`
+	Server     string `json:"server"`      // auto | free | pro
+	SourceLang string `json:"source_lang"` // "auto" or a DeepL code
+	TargetLang string `json:"target_lang"`
+	Formality  string `json:"formality"` // default | more | less | prefer_more | prefer_less
+	GlossaryID string `json:"glossary_id"`
+}
+
+type OCR struct {
+	TesseractPath string `json:"tesseract_path"` // "" = search PATH
+	// Lang is a Tesseract spec ("deu", "deu+eng"); "" = follow the DeepL
+	// source language, or FallbackLang when it is "auto".
+	Lang         string `json:"lang"`
+	FallbackLang string `json:"fallback_lang"`
+	Mode         string `json:"mode"` // subtitles | auto | none
+	PSM          int    `json:"psm"`
+}
+
+type Window struct {
+	X           int  `json:"x"`
+	Y           int  `json:"y"`
+	Width       int  `json:"width"`
+	Height      int  `json:"height"`
+	AlwaysOnTop bool `json:"always_on_top"`
+}
+
+type Display struct {
+	Result          string `json:"result"` // panel | tooltip | overlay
+	CopyToClipboard bool   `json:"copy_to_clipboard"`
+	AutoRetranslate bool   `json:"auto_retranslate"`
+	TrayIcon        bool   `json:"tray_icon"`
+	Hotkey          string `json:"hotkey"`
+}
+
+// Default returns the settings used on first launch.
+func Default() Config {
+	return Config{
+		DeepL:   DeepL{Server: "auto", SourceLang: "auto", TargetLang: "FR", Formality: "default"},
+		OCR:     OCR{FallbackLang: "eng+deu+fra", Mode: "subtitles", PSM: 6},
+		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true},
+		Display: Display{Result: "panel", TrayIcon: true, Hotkey: "Ctrl+Shift+T"},
+	}
+}
+
+// Path returns the absolute path of the config file.
+func Path() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("could not find the config folder: %w", err)
+	}
+	return filepath.Join(dir, AppName, "config.json"), nil
+}
+
+// Load reads the config file. A missing file is not an error: the
+// defaults are returned. Keys missing from the file keep their default.
+func Load() (Config, error) {
+	cfg := Default()
+	p, err := Path()
+	if err != nil {
+		return cfg, err
+	}
+	data, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, err
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Default(), fmt.Errorf("invalid config file %s: %w", p, err)
+	}
+	return cfg, nil
+}
+
+// Save writes the config atomically, readable by the user only (it holds
+// the API key).
+func Save(cfg Config) error {
+	p, err := Path()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(p), "config-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // no-op once renamed
+	// os.CreateTemp creates the file with mode 0600, so the key stays private.
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p)
+}
