@@ -34,7 +34,10 @@ images, apps that do not allow copy-paste).
   - Window: result display mode (panel under the area, tooltip, over the
     text), always on top, copy to clipboard, re-translate when the text
     changes, tray icon, keyboard shortcut for Translate (Ctrl+Shift+T by
-    default).
+    default), interface language (see Internationalisation).
+
+The labels quoted above are the French UI text from the mockup; with
+internationalisation they become the `fr` translations.
 
 Mockup (private, visible to the author only):
 https://claude.ai/artifact/77hcmrQfgrTMfLzEQWc9py — three screens: idle
@@ -63,6 +66,38 @@ font, 2 px border, 8 px corner radius.
 - Wails uses cgo: build the Windows version on Windows (or in CI), not by
   cross-compiling from Linux.
 
+## Internationalisation (i18n)
+
+The UI is translated from day one. Languages: **English (`en`), French
+(`fr`), German (`de`)**; more can be added later by adding one file.
+
+- **No hard-coded UI text**, in HTML, JS or Go: every visible string goes
+  through a translation key, from the very first prototype (cheap now,
+  costly to retrofit).
+- **One source of truth:** locale files `locales/en.json`, `fr.json`,
+  `de.json` (flat `"section.key": "text"` maps, `{name}` placeholders),
+  embedded in the Go binary with `embed`. The front end gets its messages
+  from a bound Go method; Go itself uses them for the tray menu,
+  notifications and native dialogs. Keep this lookup in a small
+  `internal/i18n` package, free of Wails.
+- **English is the reference and the fallback**: a key missing in `fr` or
+  `de` shows the English text. Add a test that fails when a locale has
+  missing or extra keys compared with `en.json`.
+- **Language choice:** `Display.Language` in the config, `"auto"` by
+  default (follow the OS: `LC_ALL` / `LC_MESSAGES` / `LANG` on Linux, the
+  user UI language on Windows; anything else → `en`), overridable in the
+  settings. Switching language applies at once, without restarting.
+- **Errors:** Go returns error codes (the sentinel errors of
+  `internal/deepl`, `internal/ocr`…), the UI turns them into translated
+  messages. Never show raw English error text to the user except as a
+  "details" line.
+- **Language names** (DeepL source/target lists, OCR languages): DeepL
+  returns English names only, so display them with
+  `Intl.DisplayNames([uiLang], {type: "language"})` from their codes.
+  Format numbers (usage counter, timings) with `Intl.NumberFormat`.
+- German text is often ~30% longer than English: the title bar and
+  settings must not break with `de` (test the layout in all three).
+
 ## What already exists
 
 | Path | Purpose | State |
@@ -83,6 +118,8 @@ wide, busy area (sky, car, grass), the text comes out clean.
    resizable, can be minimised to the panel. One button that captures the
    interior area and saves it as a PNG. The author tests it on his Xfce,
    then on Windows. Do not move on until it works on his machine.
+   Set up `internal/i18n` and the three locale files here already, even
+   for the few labels of the prototype.
 2. **`internal/capture`**: capture a screen rectangle (X11 + Windows), for
    example with `github.com/kbinani/screenshot`.
    - Convert window coordinates (logical pixels) to physical pixels when
@@ -120,9 +157,8 @@ go run ./cmd/transpane-cli -image capture.png -translate -target FR   # key in t
 
 - Everything in the repository is in English: docs, code, identifiers,
   comments, commit messages.
-- Only the app's user-facing text is in French for now (the author's
-  language). Keep those strings in one place so the UI can be translated
-  later.
+- User-facing text lives only in the locale files (see
+  Internationalisation); `en.json` is written first, then `fr` and `de`.
 - No secrets in the repo (the DeepL key lives in the user config).
 - Keep `internal/*` free of any Wails dependency: the GUI calls these
   packages, never the other way round.

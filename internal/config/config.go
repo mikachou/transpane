@@ -56,6 +56,8 @@ type Window struct {
 }
 
 type Display struct {
+	// Language is the UI language: "auto" (follow the OS) or en | fr | de.
+	Language        string `json:"language"`
 	Result          string `json:"result"` // panel | tooltip | overlay
 	CopyToClipboard bool   `json:"copy_to_clipboard"`
 	AutoRetranslate bool   `json:"auto_retranslate"`
@@ -69,7 +71,7 @@ func Default() Config {
 		DeepL:   DeepL{Server: "auto", SourceLang: "auto", TargetLang: "FR", Formality: "default"},
 		OCR:     OCR{FallbackLang: "eng+deu+fra", Mode: "subtitles", PSM: 6},
 		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true},
-		Display: Display{Result: "panel", TrayIcon: true, Hotkey: "Ctrl+Shift+T"},
+		Display: Display{Language: "auto", Result: "panel", TrayIcon: true, Hotkey: "Ctrl+Shift+T"},
 	}
 }
 
