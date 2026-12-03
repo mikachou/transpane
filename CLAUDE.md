@@ -1,135 +1,132 @@
-# transpane — notes pour Claude
+# transpane — notes for Claude
 
-Ce fichier résume les décisions prises avec l'auteur (mikachou) pendant la
-conception, dans une conversation sur claude.ai que tu ne peux pas lire.
-Suis-le ; en cas de doute, demande plutôt que de deviner.
+This file sums up the decisions made with the author (mikachou) while
+designing the app, in a claude.ai conversation you cannot read. Follow it;
+when in doubt, ask rather than guess.
 
-## Le besoin
+## What we are building
 
-Une petite application de bureau pour traduire du texte affiché à l'écran
-(sous-titres de vidéo, image, application sans copier-coller).
+A small desktop app that translates text shown on screen (video subtitles,
+images, apps that do not allow copy-paste).
 
-- Une **fenêtre transparente** dont on ne voit que la **bordure** et la
-  **barre de titre**. On la place au-dessus du texte à traduire.
-- On la **déplace** à la souris par la barre de titre, on la **redimensionne**
-  par les bords et les coins.
-- Elle reste **toujours au premier plan**, mais on peut la **réduire dans la
-  barre des tâches** (le « panel » sous Xfce) pour la masquer.
-- Barre de titre, de gauche à droite : poignée de déplacement, titre
-  « Capture & Traduction », pastille des langues (« DE → FR », ouvre les
-  réglages), bouton **réglages** (roue dentée), bouton **Traduire** (icône de
-  cadre de capture avec des lignes de texte, + libellé), séparateur,
-  réduire, fermer.
-- **Traduire** : capture de la zone transparente (sans la barre de titre ni
-  les bordures) → OCR → appel DeepL → affichage du résultat.
-- **Résultat** : par défaut un panneau sombre accroché sous la fenêtre, avec
-  « Allemand (détecté) → Français », les temps OCR/DeepL, le texte reconnu en
-  petit, la traduction en grand, boutons copier et masquer.
-- **Réglages** (fenêtre ou panneau modal) :
-  - DeepL : clé d'API (+ bouton Tester qui affiche l'usage du mois), langue
-    source (détection auto par défaut), langue cible, formalité (par défaut /
-    plus formel / moins formel, seulement si la langue cible le permet),
-    glossaire, serveur (auto selon la clé / free / pro) ;
-  - OCR : langue de l'OCR (suivre la langue source par défaut),
-    prétraitement (sous-titres / auto / aucun) ;
-  - Fenêtre : mode d'affichage du résultat (panneau sous la zone, info-bulle,
-    par-dessus le texte), toujours au premier plan, copier dans le
-    presse-papiers, retraduire si le texte change, icône de notification,
-    raccourci clavier de « Traduire » (Ctrl+Maj+T par défaut).
+- A **transparent window** of which only the **border** and the **title
+  bar** are visible. The user places it over the text to translate.
+- It is **moved** with the mouse by its title bar and **resized** by its
+  edges and corners.
+- It stays **always on top**, but can be **minimised to the taskbar** (the
+  "panel" on Xfce) to hide it.
+- Title bar, left to right: drag handle, title "Capture & Traduction",
+  language chip ("DE → FR", opens the settings), **settings** button (gear),
+  **Translate** button (capture-frame icon with lines of text, plus the label
+  "Traduire"), separator, minimise, close.
+- **Translate**: capture the transparent area (without the title bar or the
+  borders) → OCR → DeepL call → show the result.
+- **Result**: by default a dark panel attached under the window, showing
+  "Allemand (détecté) → Français", the OCR/DeepL timings, the recognised text
+  in small type, the translation in large type, copy and hide buttons.
+- **Settings** (window or modal panel):
+  - DeepL: API key (+ a Test button showing this month's usage), source
+    language (auto-detect by default), target language, formality (default /
+    more formal / less formal, only when the target language supports it),
+    glossary, server (auto from the key / free / pro);
+  - OCR: OCR language (follows the source language by default),
+    preprocessing (subtitles / auto / none);
+  - Window: result display mode (panel under the area, tooltip, over the
+    text), always on top, copy to clipboard, re-translate when the text
+    changes, tray icon, keyboard shortcut for Translate (Ctrl+Shift+T by
+    default).
 
-Maquette (privée, visible par l'auteur seulement) :
-https://claude.ai/artifact/77hcmrQfgrTMfLzEQWc9py — trois écrans : fenêtre au
-repos, après capture, réglages. Thème sombre, accent bleu `#5B9DFF`, police
-Inter, bordure de 2 px, coins de 8 px.
+Mockup (private, visible to the author only):
+https://claude.ai/artifact/77hcmrQfgrTMfLzEQWc9py — three screens: idle
+window, after a capture, settings. Dark theme, blue accent `#5B9DFF`, Inter
+font, 2 px border, 8 px corner radius.
 
-## Décisions techniques
+## Technical decisions
 
-- **Langage : Go.** Un seul binaire par système.
-- **Interface : Wails v3** (Go + HTML/CSS dans la WebView du système).
-  Fenêtre sans cadre, fond transparent, toujours au premier plan. Vérifie la
-  version courante et la doc v3 avant d'écrire l'interface : les noms
-  d'options (`Frameless`, `AlwaysOnTop`, fond transparent, translucidité
-  Linux, `--wails-draggable`) sont à confirmer, ne les invente pas.
-  Interface en HTML/CSS/JS simple (pas de framework) sauf besoin réel.
-- **Systèmes :** Linux d'abord (Xfce, **X11**, xfwm4 avec compositeur
-  activé), Windows 10/11 ensuite. **Wayland hors périmètre.** macOS non visé.
-- **OCR : Tesseract appelé en ligne de commande** (pas de cgo / gosseract).
-  Déjà fait dans `internal/ocr`.
-- **DeepL :** `internal/deepl`, adapté de
-  https://github.com/mikachou/deepl-cli (dépôt de l'auteur, **lecture
-  seule : n'y écris jamais**).
-- **Configuration : propre à transpane.** `internal/config`, fichier JSON
-  dans `os.UserConfigDir()/transpane/config.json`, mode 0600. **Ne jamais
-  lire ni écrire la configuration de deepl-cli** (l'auteur ne veut pas
-  qu'elles soient partagées).
-- Wails utilise cgo : la version Windows se compile sous Windows (ou en CI),
-  pas par compilation croisée depuis Linux.
+- **Language: Go.** One binary per OS.
+- **GUI: Wails v3** (Go + HTML/CSS in the system WebView). Frameless
+  window, transparent background, always on top. Check the current version
+  and the v3 docs before writing the GUI: option names (`Frameless`,
+  `AlwaysOnTop`, transparent background, Linux translucency,
+  `--wails-draggable`) must be confirmed, do not make them up. Plain
+  HTML/CSS/JS front end (no framework) unless there is a real need.
+- **Platforms:** Linux first (Xfce, **X11**, xfwm4 with its compositor on),
+  Windows 10/11 next. **Wayland is out of scope.** macOS is not targeted.
+- **OCR: the Tesseract command-line tool** (no cgo / gosseract). Done in
+  `internal/ocr`.
+- **DeepL:** `internal/deepl`, adapted from
+  https://github.com/mikachou/deepl-cli (the author's repo, **read-only:
+  never write to it**).
+- **Configuration: transpane's own.** `internal/config`, a JSON file at
+  `os.UserConfigDir()/transpane/config.json`, mode 0600. **Never read or
+  write deepl-cli's configuration** (the author does not want them shared).
+- Wails uses cgo: build the Windows version on Windows (or in CI), not by
+  cross-compiling from Linux.
 
-## Ce qui existe déjà
+## What already exists
 
-| Chemin | Rôle | État |
+| Path | Purpose | State |
 |---|---|---|
-| `internal/deepl` | client DeepL : `Translate`, `Languages`, `Usage`, `Glossaries`, erreurs typées (clé, quota, 429) | testé (httptest) |
-| `internal/ocr` | `Preprocess` (niveaux de gris, agrandissement, mode sous-titres qui ne garde que le texte blanc), `Run` (tesseract en TSV), `FilterWords` (écarte les mots/lignes peu sûrs), `CleanText` (lignes → paragraphe, césures), `TesseractLang` (code DeepL → pack Tesseract), `FindTesseract` (PATH puis dossiers Windows) | testé, y compris avec le vrai Tesseract |
-| `internal/config` | `Load`/`Save`/`Default`/`Path` | testé |
-| `cmd/transpane-cli` | outil de dev : OCR (+ traduction) d'un fichier image, sans interface | — |
+| `internal/deepl` | DeepL client: `Translate`, `Languages`, `Usage`, `Glossaries`, typed errors (key, quota, 429) | tested (httptest) |
+| `internal/ocr` | `Preprocess` (grayscale, upscaling, subtitles mode that keeps only white text), `Run` (tesseract in TSV mode), `FilterWords` (drops low-confidence words/lines), `CleanText` (lines → paragraph, hyphenation), `TesseractLang` (DeepL code → Tesseract pack), `FindTesseract` (PATH, then Windows folders) | tested, including with the real Tesseract |
+| `internal/config` | `Load`/`Save`/`Default`/`Path` | tested |
+| `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
 
-Réglages OCR validés sur une vraie capture de sous-titres YouTube : mode
-`subtitles`, `--psm 6`, seuils de confiance 35 (mot) / 50 (ligne moyenne).
-Même avec une zone large et chargée (ciel, voiture, herbe), le texte sort
-propre.
+OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
+`--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
+wide, busy area (sky, car, grass), the text comes out clean.
 
-## Étapes
+## Steps
 
-1. **Prototype de fenêtre (le plus risqué, à faire en premier)** : fenêtre
-   Wails sans cadre, intérieur transparent, toujours au premier plan,
-   déplaçable par la barre de titre, redimensionnable, réductible dans le
-   panel. Un bouton qui capture la zone intérieure et l'enregistre en PNG.
-   L'auteur le teste sur son Xfce, puis sous Windows. Ne passe pas à la
-   suite tant que ça ne marche pas chez lui.
-2. **`internal/capture`** : capture d'un rectangle de l'écran (X11 +
-   Windows), par exemple avec `github.com/kbinani/screenshot`.
-   - Convertis les coordonnées de la fenêtre (pixels logiques) en pixels
-     physiques si l'écran est mis à l'échelle (HiDPI) ; gère plusieurs
-     écrans.
-   - Capture seulement l'intérieur : sans barre de titre ni bordures.
-   - Si la fenêtre elle-même apparaît dans la capture (selon compositeur),
-     masque-la ~80 ms le temps de capturer.
-3. **Chaîne complète** : bouton Traduire → capture → `ocr.Recognize` →
-   `deepl.Translate` → panneau de résultat. Tout en goroutine, avec un état
-   « en cours » sur le bouton et des erreurs lisibles (clé absente,
-   Tesseract introuvable, quota DeepL…).
-4. **Réglages** : listes de langues remplies par `Languages` (formalité
-   grisée si `SupportsFormality` est faux), bouton Tester (`Usage`),
-   glossaires (`Glossaries`, exigent une langue source explicite), langues
-   Tesseract installées (`ocr.Languages`). Enregistrer la position et la
-   taille de la fenêtre.
-5. **Confort** : raccourci clavier global (X11 + Windows), icône de
-   notification, copie dans le presse-papiers, autres modes d'affichage.
-6. **Paquets** : binaire Linux (+ éventuellement .deb / AppImage), binaire
-   Windows. CI GitHub Actions si utile.
+1. **Window prototype (the riskiest part, do it first)**: frameless Wails
+   window, transparent interior, always on top, draggable by the title bar,
+   resizable, can be minimised to the panel. One button that captures the
+   interior area and saves it as a PNG. The author tests it on his Xfce,
+   then on Windows. Do not move on until it works on his machine.
+2. **`internal/capture`**: capture a screen rectangle (X11 + Windows), for
+   example with `github.com/kbinani/screenshot`.
+   - Convert window coordinates (logical pixels) to physical pixels when
+     the screen is scaled (HiDPI); handle several monitors.
+   - Capture the interior only: no title bar, no borders.
+   - If the window itself shows up in the capture (depends on the
+     compositor), hide it for ~80 ms while capturing.
+3. **Full pipeline**: Translate button → capture → `ocr.Recognize` →
+   `deepl.Translate` → result panel. Run it in a goroutine, with a "busy"
+   state on the button and readable errors (missing key, Tesseract not
+   found, DeepL quota…).
+4. **Settings**: language lists filled by `Languages` (formality disabled
+   when `SupportsFormality` is false), Test button (`Usage`), glossaries
+   (`Glossaries`, they need an explicit source language), installed
+   Tesseract languages (`ocr.Languages`). Save the window position and size.
+5. **Comfort**: global keyboard shortcut (X11 + Windows), tray icon, copy to
+   clipboard, other display modes.
+6. **Packaging**: Linux binary (+ maybe .deb / AppImage), Windows binary.
+   GitHub Actions CI if useful.
 
-Idée à proposer plus tard, pas à faire sans accord : rendre l'intérieur de
-la fenêtre « traversable » par la souris (forme d'entrée X11 / région de
-fenêtre Windows) pour pouvoir cliquer sur la vidéo en dessous.
+Idea to suggest later, not to implement without approval: make the window
+interior click-through (X11 input shape / Windows window region) so the
+user can click the video underneath.
 
-## Commandes
+## Commands
 
 ```sh
-go test ./...                       # tests (le test Tesseract est ignoré si deu n'est pas installé)
+go test ./...                       # tests (the Tesseract test is skipped when deu is not installed)
 go vet ./... && GOOS=windows go vet ./...
 go run ./cmd/transpane-cli -image capture.png -crop x,y,w,h -lang deu -save-pre /tmp/pre.png
-go run ./cmd/transpane-cli -image capture.png -translate -target FR   # clé dans la config transpane
+go run ./cmd/transpane-cli -image capture.png -translate -target FR   # key in transpane's config
 ```
 
 ## Conventions
 
-- Code, commentaires et messages de commit en anglais ; interface en
-  français.
-- Pas de secret dans le dépôt (la clé DeepL vit dans la config utilisateur).
-- Garde `internal/*` sans dépendance à Wails : l'interface appelle ces
-  paquets, pas l'inverse.
-- Ajoute des tests pour toute logique hors interface.
-- Points de vigilance : compositeur xfwm4 désactivé → intérieur noir ;
-  Tesseract absent du PATH sous Windows (installeur UB Mannheim, chemin
-  réglable) ; clés DeepL Free terminées par `:fx`.
+- Everything in the repository is in English: docs, code, identifiers,
+  comments, commit messages.
+- Only the app's user-facing text is in French for now (the author's
+  language). Keep those strings in one place so the UI can be translated
+  later.
+- No secrets in the repo (the DeepL key lives in the user config).
+- Keep `internal/*` free of any Wails dependency: the GUI calls these
+  packages, never the other way round.
+- Add tests for any logic outside the GUI.
+- Watch out for: xfwm4 compositor turned off → black interior; Tesseract
+  not in PATH on Windows (UB Mannheim installer, path configurable in the
+  settings); DeepL Free keys end with `:fx`.

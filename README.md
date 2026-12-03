@@ -1,29 +1,29 @@
 # transpane
 
-Une fenêtre transparente, toujours au premier plan, que l'on pose sur
-n'importe quel texte à l'écran (sous-titres, image, application) pour le
-traduire avec DeepL en un clic.
+A transparent, always-on-top window that you place over any text on screen
+(subtitles, images, apps) to translate it with DeepL in one click.
 
-**État : en construction.** Les briques OCR et DeepL sont prêtes ;
-l'interface (Wails) arrive.
+**Status: work in progress.** The OCR and DeepL building blocks are ready;
+the GUI (Wails) is next.
 
-## Prérequis
+## Requirements
 
-- [Tesseract](https://github.com/tesseract-ocr/tesseract) avec les langues
-  que vous lisez (par exemple `tesseract-ocr-deu` sous Debian/Ubuntu).
-  Sous Windows : l'installeur d'UB Mannheim.
-- Une clé d'API [DeepL](https://www.deepl.com/pro-api) (l'offre Free suffit).
-- Linux : session X11 avec compositeur activé (sous Xfce : Gestionnaire de
-  fenêtres (peaufinage) → Compositeur).
+- [Tesseract](https://github.com/tesseract-ocr/tesseract) with the
+  languages you read (for example `tesseract-ocr-deu` on Debian/Ubuntu).
+  On Windows: the UB Mannheim installer.
+- A [DeepL API](https://www.deepl.com/pro-api) key (the Free plan is
+  enough).
+- Linux: an X11 session with a compositor running (on Xfce: Window Manager
+  Tweaks → Compositor).
 
 ## Configuration
 
-transpane a son propre fichier, distinct de celui de deepl-cli :
+transpane has its own settings file, separate from deepl-cli's:
 
-- Linux : `~/.config/transpane/config.json`
-- Windows : `%AppData%\transpane\config.json`
+- Linux: `~/.config/transpane/config.json`
+- Windows: `%AppData%\transpane\config.json`
 
-## Essayer la chaîne OCR + traduction sans interface
+## Try the OCR + translation pipeline without the GUI
 
 ```sh
 go run ./cmd/transpane-cli -image capture.png -lang deu
