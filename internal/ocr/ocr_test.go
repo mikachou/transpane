@@ -8,8 +8,10 @@ import (
 	_ "image/png"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestCleanText(t *testing.T) {
@@ -98,35 +100,111 @@ func TestSubtitleMaskIgnoresColour(t *testing.T) {
 	}
 }
 
-// TestRecognizeSubtitle runs the real Tesseract on a synthetic subtitle
-// image (white text on dark boxes over a busy background).
+// TestRecognizeSubtitle runs the real Tesseract on subtitle images: a
+// synthetic one (white text on dark boxes over a busy background: sky,
+// horizon line, grass) and a real YouTube capture. It checks keywords of
+// every line rather than the exact text, which varies a little between
+// Tesseract versions.
 func TestRecognizeSubtitle(t *testing.T) {
 	bin, err := FindTesseract()
 	if err != nil {
 		t.Skip("tesseract not installed")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	langs, err := Languages(ctx, bin)
 	if err != nil || !slices.Contains(langs, "deu") {
 		t.Skip("tesseract German pack (deu) not installed")
 	}
-	f, err := os.Open("testdata/subtitle_de.png")
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		file     string
+		keywords []string // at least one per subtitle line
+	}{
+		{"subtitle_de.png", []string{"Komet", "langsam", "Himmel", "Niemand", "woher", "kommt"}},
+		{"subtitle_youtube_de.png", []string{"genau", "Gravitation", "voraussagt"}},
 	}
-	defer f.Close()
-	img, _, err := image.Decode(f)
-	if err != nil {
-		t.Fatal(err)
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+			f, err := os.Open("testdata/" + tt.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			img, _, err := image.Decode(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Recognize(ctx, img, Options{Lang: "deu", Mode: ModeSubtitles})
+			if err != nil {
+				t.Fatal(err)
+			}
+			words := strings.FieldsFunc(got, func(r rune) bool { return !unicode.IsLetter(r) })
+			for _, k := range tt.keywords {
+				if !slices.Contains(words, k) {
+					t.Errorf("Recognize = %q: %q missing", got, k)
+				}
+			}
+		})
 	}
-	got, err := Recognize(ctx, img, Options{Lang: "deu", Mode: ModeSubtitles})
-	if err != nil {
-		t.Fatal(err)
+}
+
+// TestDespeckle checks that letter bodies and the marks next to them stay,
+// and that specks, isolated dots and thin bars go.
+func TestDespeckle(t *testing.T) {
+	const unit = 3
+	g := image.NewGray(image.Rect(0, 0, 400, 120))
+	for i := range g.Pix {
+		g.Pix[i] = 255
 	}
-	const want = "Der Komet zieht langsam über den Himmel. Niemand weiß, woher er kommt."
-	if got != want {
-		t.Errorf("Recognize = %q\nwant        %q", got, want)
+	fill := func(r image.Rectangle, every int) {
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			for x := r.Min.X; x < r.Max.X; x++ {
+				if (x+y)%every == 0 {
+					g.SetGray(x, y, color.Gray{0})
+				}
+			}
+		}
+	}
+	body := image.Rect(20, 40, 35, 90)        // a letter stem, 50 px tall
+	dot := image.Rect(22, 28, 30, 36)         // its i-dot, 4 px above
+	period := image.Rect(40, 82, 47, 90)      // a period next to it
+	lonely := image.Rect(200, 10, 208, 18)    // a solid dot far from any letter
+	speck := image.Rect(100, 50, 108, 58)     // sparse noise next to nothing
+	bar := image.Rect(60, 95, 360, 98)        // a horizon line, 3 px thick
+	thickBar := image.Rect(60, 105, 380, 118) // 13 px thick, 320 px long
+	sparseNear := image.Rect(38, 60, 46, 68)  // sparse noise touching a letter's box
+	fill(body, 1)
+	fill(dot, 1)
+	fill(period, 1)
+	fill(lonely, 1)
+	fill(speck, 3)
+	fill(bar, 1)
+	fill(thickBar, 1)
+	fill(sparseNear, 3)
+
+	despeckle(g, unit)
+
+	inked := func(r image.Rectangle) bool {
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			for x := r.Min.X; x < r.Max.X; x++ {
+				if g.GrayAt(x, y).Y < 128 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for name, r := range map[string]image.Rectangle{"body": body, "dot": dot, "period": period} {
+		if !inked(r) {
+			t.Errorf("%s was removed", name)
+		}
+	}
+	for name, r := range map[string]image.Rectangle{
+		"lonely dot": lonely, "speck": speck, "bar": bar, "thick bar": thickBar, "sparse noise": sparseNear,
+	} {
+		if inked(r) {
+			t.Errorf("%s was kept", name)
+		}
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mikachou/transpane/internal/capture"
 	"github.com/mikachou/transpane/internal/deepl"
+	"github.com/mikachou/transpane/internal/hotkey"
 	"github.com/mikachou/transpane/internal/ocr"
 	"github.com/mikachou/transpane/internal/pipeline"
 )
@@ -100,7 +101,13 @@ func TestHotkeyStatus(t *testing.T) {
 	}
 	st = hotkeyStatus(errors.New(`invalid global shortcut "Ctrl+Foo": 'Foo' is not a valid key`))
 	if st.OK || st.Code != "hotkey_invalid" {
-		t.Errorf("invalid: %+v", st)
+		t.Errorf("invalid (Wails): %+v", st)
+	}
+	if st := hotkeyStatus(fmt.Errorf("%w: Super+Shift+T", hotkey.ErrTaken)); st.Code != "hotkey_unavailable" {
+		t.Errorf("taken (X11): %+v", st)
+	}
+	if st := hotkeyStatus(fmt.Errorf("%w \"Hyper+T\"", hotkey.ErrInvalid)); st.Code != "hotkey_invalid" {
+		t.Errorf("invalid (X11): %+v", st)
 	}
 	data, _ := json.Marshal(HotkeyStatus{OK: true})
 	if string(data) != `{"ok":true}` {

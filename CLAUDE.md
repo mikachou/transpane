@@ -33,8 +33,8 @@ images, apps that do not allow copy-paste).
     preprocessing (subtitles / auto / none);
   - Window: result display mode (panel under the area, tooltip, over the
     text), always on top, copy to clipboard, re-translate when the text
-    changes, tray icon, keyboard shortcut for Translate (Ctrl+Shift+T by
-    default), interface language (see Internationalisation).
+    changes, tray icon, keyboard shortcut for Translate (Super+Shift+T by
+    default: Ctrl+Shift+T is taken by browsers and terminals), interface language (see Internationalisation).
 
 The labels quoted above are the French UI text from the mockup; with
 internationalisation they become the `fr` translations.
@@ -122,12 +122,20 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
 | `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: first supported `LANGUAGE` entry then `LC_ALL`/`LC_MESSAGES`/`LANG` on Linux, first supported preferred UI language on Windows) | tested, including key/placeholder parity of the locale files |
 | `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
-| `internal/pipeline` | `Pipeline.Run` (capture image → `ocr.Recognize` → `deepl.Translate`, timings; `ErrNoText` without calling DeepL), `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
+| `internal/hotkey` | X11 global shortcut without cgo (xgb): `Parse` ("Super+Shift+T"), `New` grabs the key's keycode in **every layout group** on the default screen's root (sync grab: a press that is not the shortcut in the active group, read with `XkbGetState`, is replayed to the focused window), every CapsLock/NumLock variant, re-grab on `MappingNotify`; `ErrTaken`, `ErrInvalid` | tested (keymap fixture of us + fr bépo; real X server: double grab, XTEST press with `TRANSPANE_X11_KEYS=1`) |
+| `internal/pipeline` | `Pipeline.Run` = `Recognize` (OCR, `ErrNoText`) + `Translate` (DeepL), with timings; `SameText`, `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
 | `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`; `err.cause.code` → `error.<code>`), settings popover (UI language, OCR preprocessing), global shortcut, no focus stealing | step 3 implemented, see Steps |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
-wide, busy area (sky, car, grass), the text comes out clean.
+wide, busy area (sky, car, grass), the text comes out clean. The
+`subtitles` mode also despeckles (`internal/ocr/despeckle.go`): bright
+background bits (a horizon line, sunlit texture) next to a subtitle line
+pulled its mean confidence under 50 with Tesseract 5.5 and the whole line
+was dropped. Fixtures: `testdata/subtitle_de.png` (synthetic) and
+`subtitle_youtube_de.png` (a real capture from an ARTE video: fine while
+the repo is private, to replace before making it public); the test checks
+keywords of each line, not the exact text.
 
 ## Steps
 
@@ -179,7 +187,7 @@ wide, busy area (sky, car, grass), the text comes out clean.
      (everything the user translates would pile up in the cache). Saving
      the capture stays available as a debug option only (off by default).
    - **Global keyboard shortcut** for Translate (`Display.Hotkey`,
-     Ctrl+Shift+T by default): it must work while another window (the
+     Super+Shift+T by default): it must work while another window (the
      video player) has the focus, so a page `keydown` listener is not
      enough. Use a system-wide hotkey (X11 key grab / Windows
      `RegisterHotKey`), for example `golang.design/x/hotkey`; check that
@@ -197,13 +205,30 @@ wide, busy area (sky, car, grass), the text comes out clean.
      default) also writes it to `UserCacheDir/transpane/captures/`. No
      DeepL key yet in the settings (step 4): the error details give the
      config path.
-   - Shortcut: Wails' own `app.GlobalShortcut` (X11 `XGrabKey` on its own
-     connection, every CapsLock/NumLock variant; Windows `RegisterHotKey`),
-     registered by Go on `ApplicationStarted` (Wails then reports the OS's
-     refusal at once). The status is in `UIState.hotkeyStatus` and sent as
-     the `transpane:hotkey` event; a press emits `transpane:translate` and
-     the page runs the same code as the button. A page `keydown` matches
-     the shortcut too, for when the grab failed and our window is focused.
+   - Shortcut: `internal/hotkey` on Linux (`hotkey_linux.go`), Wails'
+     `app.GlobalShortcut` (`RegisterHotKey`, "Super" = `MOD_WIN`) elsewhere
+     (`hotkey_other.go`), registered by Go on `ApplicationStarted`. The
+     status is in `UIState.hotkeyStatus` and sent as the `transpane:hotkey`
+     event; a press emits `transpane:translate` and the page runs the same
+     code as the button. A page `keydown` matches the shortcut too, for
+     when the grab failed and our window is focused.
+     **Why not Wails on X11**: it grabs only `XKeysymToKeycode(key)`, the
+     key's place in the first layout group. The author types with
+     `us,fr(bepo)`: in bépo, `t` is keycode 44 (us `j`), so the real press
+     went to Firefox (reopen tab) while an `xdotool` test (keycode 28)
+     passed. Also learnt: an xgb connection is not XKB-aware, and the
+     server leaves the layout group out of grabbed events even after
+     `XkbUseExtension`, hence `XkbGetState` at each press. XTEST has its
+     own device state: to test group 2, lock it with XKB `LatchLockState`
+     on the core keyboard (pushed to the XTEST device). Debug:
+     `debug.log_hotkey` logs keycode, state, group and shortcut/replayed.
+     The old default `Ctrl+Shift+T` in a config is upgraded on load (no
+     shortcut editor yet, so it was never chosen).
+     Windows: Explorer may own Win+Shift+T (taskbar); untested.
+   - Toggle: when the shortcut is pressed with the panel open and the new
+     OCR text is the panel's (`pipeline.SameText`), Go skips DeepL
+     (`TranslateResult.same`) and the page closes the panel. Escape closes
+     it too when transpane has the focus.
    - Focus, checked with `xdotool getactivewindow` on xfwm4: before any
      remap, `focus_gtk3.go` sets `focus_on_map` FALSE, `_NET_WM_USER_TIME`
      0 and `accept_focus` FALSE (back to TRUE after 500 ms). Pitfalls
@@ -215,9 +240,6 @@ wide, busy area (sky, car, grass), the text comes out clean.
      position, so the saved position is always set again after a show.
      Windows: `SW_HIDE` / `SW_SHOWNA` / `SW_SHOWNOACTIVATE` on the HWND
      (untested).
-   - Wails' X11 shortcut backend calls `XSetErrorHandler` process-wide;
-     20 chained shortcut translations (moves, resizes, minimise, forced
-     hide) showed no problem.
 4. **Settings**: language lists filled by `Languages` (formality disabled
    when `SupportsFormality` is false), Test button (`Usage`), glossaries
    (`Glossaries`, they need an explicit source language), installed
@@ -231,6 +253,8 @@ wide, busy area (sky, car, grass), the text comes out clean.
      explicit "position saved" flag (or pointer), and if the saved
      position is no longer on any connected monitor, centre the window.
 5. **Comfort**: tray icon, copy to clipboard, other display modes.
+   - Optional auto-close of the result panel after N seconds (setting, off
+     by default).
 6. **Packaging**: Linux binary (+ maybe .deb / AppImage), Windows binary.
    GitHub Actions CI if useful.
 

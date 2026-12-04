@@ -3,7 +3,7 @@
 A transparent, always-on-top window that you place over any text on screen
 (subtitles, images, apps) to translate it with DeepL in one click.
 
-**Status: work in progress.** Translate (button or Ctrl+Shift+T, which works
+**Status: work in progress.** Translate (button or Super+Shift+T, which works
 while another window has the focus) captures the area, reads its text with
 Tesseract and shows DeepL's translation under the window. The settings
 window is not there yet: the DeepL key goes in the config file

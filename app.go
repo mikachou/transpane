@@ -43,6 +43,7 @@ type App struct {
 	cfg          config.Config
 	hotkey       string        // accelerator bound system-wide, "" if none
 	hotkeyStatus *HotkeyStatus // nil until registerHotkey has run
+	unbindHotkey func()        // releases the bound shortcut
 	panel        panelState
 }
 
@@ -149,6 +150,9 @@ type TranslateResult struct {
 	OCRMillis      int64  `json:"ocrMs"`       // preprocessing + Tesseract
 	DeepLMillis    int64  `json:"deeplMs"`     // DeepL round trip
 	BilledChars    int    `json:"billedChars"` // characters DeepL counted
+	// Same is true when the text is the one already shown (Translate's
+	// shown argument): DeepL was not called and the page closes the panel.
+	Same bool `json:"same"`
 }
 
 // Translate captures the area at (x, y, w, h), in CSS pixels relative to
@@ -156,7 +160,11 @@ type TranslateResult struct {
 // text and translates it. The capture stays in memory (Debug.SaveCaptures
 // also writes it to disk). The window may be hidden for a moment if it
 // would show up in the capture (Window.HideOnCapture).
-func (a *App) Translate(x, y, w, h, viewW, viewH float64) (TranslateResult, error) {
+//
+// shown is the recognised text of the open result panel when the shortcut
+// was pressed, "" otherwise: if the new text is the same, Translate
+// returns Same without calling DeepL (the shortcut toggles the panel).
+func (a *App) Translate(x, y, w, h, viewW, viewH float64, shown string) (TranslateResult, error) {
 	if !a.busy.CompareAndSwap(false, true) {
 		return TranslateResult{}, &uiError{code: "busy", err: errors.New("a translation is already running")}
 	}
@@ -175,7 +183,16 @@ func (a *App) Translate(x, y, w, h, viewW, viewH float64) (TranslateResult, erro
 
 	ctx, cancel := context.WithTimeout(context.Background(), translateTimeout)
 	defer cancel()
-	res, err := a.pipe.Run(ctx, img, cfg)
+	res, err := a.pipe.Recognize(ctx, img, cfg)
+	if err != nil {
+		return TranslateResult{}, translateError(err)
+	}
+	if shown != "" && pipeline.SameText(res.Text, shown) {
+		out := toResult(res)
+		out.Same = true
+		return out, nil
+	}
+	res, err = a.pipe.Translate(ctx, res, cfg)
 	if errors.Is(err, deepl.ErrNoAPIKey) {
 		// Until the settings have a key field (step 4), say where it goes.
 		if p, perr := config.Path(); perr == nil {
@@ -185,6 +202,10 @@ func (a *App) Translate(x, y, w, h, viewW, viewH float64) (TranslateResult, erro
 	if err != nil {
 		return TranslateResult{}, translateError(err)
 	}
+	return toResult(res), nil
+}
+
+func toResult(res pipeline.Result) TranslateResult {
 	return TranslateResult{
 		Text:           res.Text,
 		Translation:    res.Translation,
@@ -195,7 +216,7 @@ func (a *App) Translate(x, y, w, h, viewW, viewH float64) (TranslateResult, erro
 		OCRMillis:      res.OCRTime.Milliseconds(),
 		DeepLMillis:    res.TranslateTime.Milliseconds(),
 		BilledChars:    res.BilledChars,
-	}, nil
+	}
 }
 
 func (a *App) capture(x, y, w, h, viewW, viewH float64) (*image.RGBA, error) {

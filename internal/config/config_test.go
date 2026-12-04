@@ -83,3 +83,23 @@ func TestLoadKeepsDefaultsForMissingKeys(t *testing.T) {
 		t.Errorf("got %+v", cfg)
 	}
 }
+
+func TestLoadUpgradesOldDefaultHotkey(t *testing.T) {
+	dir := useTempConfigDir(t)
+	p := filepath.Join(dir, "transpane", "config.json")
+	os.MkdirAll(filepath.Dir(p), 0o700)
+	for in, want := range map[string]string{
+		"Ctrl+Shift+T": DefaultHotkey,
+		"Ctrl+Alt+Y":   "Ctrl+Alt+Y",
+		"":             "",
+	} {
+		os.WriteFile(p, []byte(`{"display":{"hotkey":"`+in+`"}}`), 0o600)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Display.Hotkey != want {
+			t.Errorf("hotkey %q → %q, want %q", in, cfg.Display.Hotkey, want)
+		}
+	}
+}

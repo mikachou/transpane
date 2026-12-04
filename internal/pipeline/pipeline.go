@@ -41,8 +41,8 @@ type Result struct {
 // Pipeline runs OCR then translation. The zero value uses Tesseract and the
 // real DeepL API.
 type Pipeline struct {
-	// Recognize defaults to ocr.Recognize.
-	Recognize func(ctx context.Context, img image.Image, o ocr.Options) (string, error)
+	// OCR defaults to ocr.Recognize.
+	OCR func(ctx context.Context, img image.Image, o ocr.Options) (string, error)
 	// Translator defaults to deepl.New with the configured key and server.
 	Translator func(c config.DeepL) Translator
 	// Now defaults to time.Now.
@@ -75,18 +75,23 @@ func TranslateOptions(c config.DeepL) deepl.Options {
 // Run recognises the text of img and translates it. When no text is found
 // it returns ErrNoText, with the OCR part of the result filled in.
 func (p Pipeline) Run(ctx context.Context, img image.Image, cfg config.Config) (Result, error) {
-	now := p.Now
-	if now == nil {
-		now = time.Now
+	res, err := p.Recognize(ctx, img, cfg)
+	if err != nil {
+		return res, err
 	}
-	recognize := p.Recognize
+	return p.Translate(ctx, res, cfg)
+}
+
+// Recognize is the OCR step of Run: it fills Text, Mode, OCRTime and the
+// configured languages. It returns ErrNoText when there is no text.
+func (p Pipeline) Recognize(ctx context.Context, img image.Image, cfg config.Config) (Result, error) {
+	recognize := p.OCR
 	if recognize == nil {
 		recognize = ocr.Recognize
 	}
-
+	now := p.now()
 	o := OCROptions(cfg.OCR, cfg.DeepL.SourceLang)
 	res := Result{SourceLang: cfg.DeepL.SourceLang, TargetLang: cfg.DeepL.TargetLang, Mode: o.Mode}
-
 	start := now()
 	text, err := recognize(ctx, img, o)
 	res.OCRTime = now().Sub(start)
@@ -97,14 +102,23 @@ func (p Pipeline) Run(ctx context.Context, img image.Image, cfg config.Config) (
 	if res.Text == "" {
 		return res, ErrNoText
 	}
+	return res, nil
+}
 
+// Translate is the DeepL step of Run: it translates res.Text and fills
+// the translation fields of res.
+func (p Pipeline) Translate(ctx context.Context, res Result, cfg config.Config) (Result, error) {
+	if res.Text == "" {
+		return res, ErrNoText
+	}
 	var tr Translator
 	if p.Translator != nil {
 		tr = p.Translator(cfg.DeepL)
 	} else {
 		tr = deepl.New(cfg.DeepL.APIKey, deepl.Server(cfg.DeepL.Server))
 	}
-	start = now()
+	now := p.now()
+	start := now()
 	out, err := tr.Translate(ctx, res.Text, TranslateOptions(cfg.DeepL))
 	res.TranslateTime = now().Sub(start)
 	if err != nil {
@@ -114,4 +128,17 @@ func (p Pipeline) Run(ctx context.Context, img image.Image, cfg config.Config) (
 	res.DetectedSource = out.DetectedSource
 	res.BilledChars = out.BilledChars
 	return res, nil
+}
+
+func (p Pipeline) now() func() time.Time {
+	if p.Now != nil {
+		return p.Now
+	}
+	return time.Now
+}
+
+// SameText reports whether two recognised texts are the same, ignoring
+// white space differences.
+func SameText(a, b string) bool {
+	return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
 }

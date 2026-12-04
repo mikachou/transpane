@@ -30,11 +30,13 @@ func Preprocess(src image.Image, mode Mode) *image.Gray {
 		g = toGray(src)
 	}
 
-	g = upscale(g, scaleFor(g.Bounds().Dy()))
+	scale := scaleFor(g.Bounds().Dy())
+	g = upscale(g, scale)
 
 	switch mode {
 	case ModeSubtitles:
 		threshold(g, 128)
+		despeckle(g, scale)
 	case ModeAuto:
 		threshold(g, otsu(g))
 		if darkMajority(g) {

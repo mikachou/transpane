@@ -54,7 +54,7 @@ func TestRun(t *testing.T) {
 	var got map[string]any
 	var gotOpts ocr.Options
 	p := Pipeline{
-		Recognize: func(_ context.Context, _ image.Image, o ocr.Options) (string, error) {
+		OCR: func(_ context.Context, _ image.Image, o ocr.Options) (string, error) {
 			gotOpts = o
 			return "  Guten Tag.\n", nil
 		},
@@ -88,7 +88,7 @@ func TestRunNoTextSkipsDeepL(t *testing.T) {
 		var calls int
 		var got map[string]any
 		p := Pipeline{
-			Recognize:  func(context.Context, image.Image, ocr.Options) (string, error) { return text, nil },
+			OCR:        func(context.Context, image.Image, ocr.Options) (string, error) { return text, nil },
 			Translator: deeplServer(t, &calls, &got),
 			Now:        fakeClock(time.Millisecond),
 		}
@@ -110,14 +110,14 @@ func TestRunErrors(t *testing.T) {
 	var calls int
 	var got map[string]any
 	p := Pipeline{
-		Recognize:  func(context.Context, image.Image, ocr.Options) (string, error) { return "Hallo", nil },
+		OCR:        func(context.Context, image.Image, ocr.Options) (string, error) { return "Hallo", nil },
 		Translator: deeplServer(t, &calls, &got),
 	}
 	if _, err := p.Run(context.Background(), img, cfg); !errors.Is(err, deepl.ErrNoAPIKey) {
 		t.Errorf("no key: err = %v", err)
 	}
 
-	p.Recognize = func(context.Context, image.Image, ocr.Options) (string, error) {
+	p.OCR = func(context.Context, image.Image, ocr.Options) (string, error) {
 		return "", ocr.ErrTesseractNotFound
 	}
 	if _, err := p.Run(context.Background(), img, cfg); !errors.Is(err, ocr.ErrTesseractNotFound) {
@@ -144,5 +144,36 @@ func TestOCROptions(t *testing.T) {
 		if got := OCROptions(c, tt.source).Lang; got != tt.want {
 			t.Errorf("OCROptions(lang %q, source %q).Lang = %q, want %q", tt.lang, tt.source, got, tt.want)
 		}
+	}
+}
+
+func TestRecognizeThenTranslate(t *testing.T) {
+	cfg := config.Default()
+	cfg.DeepL.APIKey = "k:fx"
+	var calls int
+	var got map[string]any
+	p := Pipeline{
+		OCR:        func(context.Context, image.Image, ocr.Options) (string, error) { return "Hallo", nil },
+		Translator: deeplServer(t, &calls, &got),
+	}
+	res, err := p.Recognize(context.Background(), img, cfg)
+	if err != nil || res.Text != "Hallo" || res.Translation != "" || calls != 0 {
+		t.Fatalf("Recognize = %+v, %v (DeepL calls %d)", res, err, calls)
+	}
+	res, err = p.Translate(context.Background(), res, cfg)
+	if err != nil || res.Translation != "Bonjour." || calls != 1 {
+		t.Errorf("Translate = %+v, %v (DeepL calls %d)", res, err, calls)
+	}
+	if _, err := p.Translate(context.Background(), Result{}, cfg); !errors.Is(err, ErrNoText) {
+		t.Errorf("Translate(no text) err = %v", err)
+	}
+}
+
+func TestSameText(t *testing.T) {
+	if !SameText("Guten  Tag.\n", " Guten Tag.") {
+		t.Error("white space should not count")
+	}
+	if SameText("Guten Tag.", "Guten Tag!") || SameText("", "x") {
+		t.Error("different texts reported the same")
 	}
 }

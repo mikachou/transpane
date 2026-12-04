@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"strings"
 	"time"
+
+	"github.com/mikachou/transpane/internal/hotkey"
 )
 
 // Events sent to the page.
@@ -20,29 +23,32 @@ type HotkeyStatus struct {
 	Details string `json:"details,omitempty"`
 }
 
-// hotkeyStatus turns a GlobalShortcutManager.Register error into a status.
+// hotkeyStatus turns a binding error into a status.
 func hotkeyStatus(err error) HotkeyStatus {
-	if err == nil {
+	switch {
+	case err == nil:
 		return HotkeyStatus{OK: true}
+	case errors.Is(err, hotkey.ErrInvalid),
+		strings.HasPrefix(err.Error(), "invalid global shortcut"): // Wails (Windows)
+		return HotkeyStatus{Code: "hotkey_invalid", Details: err.Error()}
 	}
-	code := "hotkey_unavailable" // refused by the OS: taken by another app
-	if strings.HasPrefix(err.Error(), "invalid global shortcut") {
-		code = "hotkey_invalid"
-	}
-	return HotkeyStatus{Code: code, Details: err.Error()}
+	// Refused by the OS: taken by another application.
+	return HotkeyStatus{Code: "hotkey_unavailable", Details: err.Error()}
 }
 
-// registerHotkey binds Display.Hotkey system-wide. It runs once the
-// application is started (ApplicationStarted), when Wails binds a shortcut
-// at once and reports the OS's refusal. An empty Hotkey disables it.
+// registerHotkey binds Display.Hotkey system-wide (bindHotkey: X11 grab
+// on Linux, Wails' RegisterHotKey elsewhere). It runs once the application
+// is started (ApplicationStarted). An empty Hotkey disables it.
 func (a *App) registerHotkey() {
 	a.mu.Lock()
 	accel := strings.TrimSpace(a.cfg.Display.Hotkey)
+	debug := a.cfg.Debug.LogHotkey
 	a.mu.Unlock()
 
 	var err error
+	var unbind func()
 	if accel != "" {
-		err = a.app.GlobalShortcut.Register(accel, a.onHotkey)
+		unbind, err = a.bindHotkey(accel, a.onHotkey, debug)
 	}
 	st := hotkeyStatus(err)
 	if err != nil {
@@ -50,6 +56,10 @@ func (a *App) registerHotkey() {
 	}
 
 	a.mu.Lock()
+	if a.unbindHotkey != nil {
+		a.unbindHotkey()
+	}
+	a.unbindHotkey = unbind
 	if st.OK {
 		a.hotkey = accel
 	}
