@@ -314,6 +314,15 @@ Tesseract 5.3.4.
      `OnShutdown`; ignored while minimised or hidden for a capture/restore
      (`App.hidden`). At `ApplicationStarted`, `checkPlacement` centres the
      window when its title bar is on no screen (`titleBarVisible`).
+   - **Locking rule** (PR #2 review): never call a Wails window method
+     (nor a helper that does) while holding `App.mu`: on Linux they wait
+     for the GTK main thread (`InvokeSync`), and code that may run there
+     (`OnShutdown`) takes `a.mu`. Window geometry (result panel, frame
+     read) is serialised by `App.winMu`, and the settings window by
+     `settingsMu`; both may be held across window calls because they are
+     only taken off the main thread (bound methods; `OnWindowEvent`
+     listeners run in goroutines), and before `a.mu`, never under it.
+     `lock_test.go` checks it by parsing the sources.
 5. **Comfort**: tray icon, copy to clipboard, other display modes.
    - Optional auto-close of the result panel after N seconds (setting, off
      by default).

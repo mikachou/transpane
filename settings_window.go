@@ -9,6 +9,8 @@ import (
 // is a normal, decorated window that takes the focus (the key is typed in
 // it) and stays above the main window, which is always on top too.
 // Closing it does not quit; closing the main window closes it.
+// settingsMu is held across window calls, a.mu only to read the title
+// (see the locking rule on App).
 func (a *App) OpenSettings() {
 	if a.app == nil {
 		return

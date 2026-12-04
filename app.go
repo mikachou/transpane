@@ -45,16 +45,28 @@ type App struct {
 	// hotkeyMu serialises binding, releasing and suspending the shortcut.
 	hotkeyMu sync.Mutex
 
+	// Locking rule: no Wails window method is called while a.mu is held.
+	// On Linux they run on the GTK main thread (InvokeSync), so a.mu must
+	// stay free for code that may run there (OnShutdown, event hooks).
+	// winMu and settingsMu may be held across window calls instead: they
+	// are only ever taken off the main thread (bound methods, OnWindowEvent
+	// listeners, which Wails runs in goroutines), and before a.mu, never
+	// under it.
+
+	// winMu serialises the window's geometry: the result panel and the
+	// frame read for saving the position.
+	winMu sync.Mutex
+	panel panelState // guarded by winMu
+
 	settingsMu  sync.Mutex                 // serialises OpenSettings
 	settingsWin *application.WebviewWindow // nil while closed
 
 	mu              sync.Mutex
 	cfg             config.Config
-	hotkey          string        // accelerator bound system-wide, "" if none
-	hotkeyStatus    *HotkeyStatus // nil until registerHotkey has run
-	hotkeySuspended bool          // released while the settings record a new one
-	unbindHotkey    func()        // releases the bound shortcut
-	panel           panelState
+	hotkey          string                    // accelerator bound system-wide, "" if none
+	hotkeyStatus    *HotkeyStatus             // nil until registerHotkey has run
+	hotkeySuspended bool                      // released while the settings record a new one
+	unbindHotkey    func()                    // releases the bound shortcut
 	langCache       map[string]DeepLLanguages // by server + key
 	place           placement
 }
@@ -293,8 +305,8 @@ func (a *App) ShowPanel(height int) (string, error) {
 	if height < 0 {
 		height = 0
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.winMu.Lock()
+	defer a.winMu.Unlock()
 	base := withoutPanel(a.window.Bounds(), a.panel)
 	var work application.Rect
 	if s, err := a.window.GetScreen(); err == nil && s != nil {
@@ -314,8 +326,8 @@ func (a *App) HidePanel() {
 	if a.window == nil {
 		return
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.winMu.Lock()
+	defer a.winMu.Unlock()
 	if a.panel.height == 0 {
 		return
 	}

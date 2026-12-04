@@ -114,19 +114,24 @@ func (a *App) Settings() Settings {
 // transpane:ui event) and returns the settings as saved.
 func (a *App) SetSettings(s Settings) (Settings, error) {
 	a.mu.Lock()
-	cfg, err := normalize(a.cfg, s, a.i18n.Supported())
-	if err != nil {
-		defer a.mu.Unlock()
-		return settingsOf(a.cfg), &uiError{code: "settings_invalid", err: err}
+	old := a.cfg
+	cfg, err := normalize(old, s, a.i18n.Supported())
+	if err == nil {
+		if err = config.Save(cfg); err != nil {
+			err = &uiError{code: "config_save", err: err}
+		}
+	} else {
+		err = &uiError{code: "settings_invalid", err: err}
 	}
-	if err := config.Save(cfg); err != nil {
-		defer a.mu.Unlock()
-		return settingsOf(a.cfg), &uiError{code: "config_save", err: err}
+	if err == nil {
+		a.cfg = cfg
 	}
-	onTop := cfg.Window.AlwaysOnTop != a.cfg.Window.AlwaysOnTop
-	a.cfg = cfg
 	st := a.state()
 	a.mu.Unlock()
+	if err != nil {
+		return settingsOf(old), err
+	}
+	onTop := cfg.Window.AlwaysOnTop != old.Window.AlwaysOnTop
 
 	if onTop && a.window != nil {
 		a.window.SetAlwaysOnTop(cfg.Window.AlwaysOnTop)

@@ -58,7 +58,8 @@ func (a *App) trackWindow() {
 }
 
 // currentFrame returns the window's frame, or false when it must not be
-// saved: minimised, or hidden for a capture or a restore. a.mu is held.
+// saved: minimised, or hidden for a capture or a restore. It calls the
+// window, so a.winMu is held and a.mu is not (see App).
 func (a *App) currentFrame() (application.Rect, bool) {
 	if a.hidden.Load() || a.window.IsMinimised() {
 		return application.Rect{}, false
@@ -67,13 +68,20 @@ func (a *App) currentFrame() (application.Rect, bool) {
 	return f, f.Width > 0 && f.Height > 0
 }
 
+// frame reads the window's frame (see currentFrame) under a.winMu.
+func (a *App) frame() (application.Rect, bool) {
+	a.winMu.Lock()
+	defer a.winMu.Unlock()
+	return a.currentFrame()
+}
+
 func (a *App) windowChanged() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	f, ok := a.currentFrame()
+	f, ok := a.frame()
 	if !ok {
 		return
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	a.place.frame, a.place.pending = f, true
 	if a.place.timer != nil {
 		a.place.timer.Stop()
@@ -82,21 +90,23 @@ func (a *App) windowChanged() {
 }
 
 // savePlacement saves the frame once the window is still. It reads the
-// bounds again: GTK reports them late after SetBounds.
+// bounds again (before taking a.mu): GTK reports them late after SetBounds.
 func (a *App) savePlacement() {
+	f, ok := a.frame()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.place.pending {
 		return
 	}
-	if f, ok := a.currentFrame(); ok {
+	if ok {
 		a.place.frame = f
 	}
 	a.flushPlacement()
 }
 
 // flushPlacement writes the pending frame, if any. a.mu is held. It runs
-// at shutdown too, when the window may be gone: it uses the last frame.
+// at shutdown too, when the window may be gone: it uses the last frame and
+// never calls the window.
 func (a *App) flushPlacement() {
 	if !a.place.pending {
 		return
