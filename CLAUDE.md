@@ -98,7 +98,7 @@ The UI is translated from day one. Languages: **English (`en`), French
   `de` shows the English text. Add a test that fails when a locale has
   missing or extra keys compared with `en.json`.
 - **Language choice:** `Display.Language` in the config, `"auto"` by
-  default (follow the OS: `LC_ALL` / `LC_MESSAGES` / `LANG` on Linux, the
+  default (follow the OS: `LANGUAGE` / `LC_ALL` / `LC_MESSAGES` / `LANG` on Linux, the
   user UI language on Windows; anything else → `en`), overridable in the
   settings. Switching language applies at once, without restarting.
 - **Errors:** Go returns error codes (the sentinel errors of
@@ -144,16 +144,44 @@ wide, busy area (sky, car, grass), the text comes out clean.
    - Capture the interior only: no title bar, no borders.
    - If the window itself shows up in the capture (depends on the
      compositor), hide it for ~80 ms while capturing.
-3. **Full pipeline**: Translate button → capture → `ocr.Recognize` →
-   `deepl.Translate` → result panel. Run it in a goroutine, with a "busy"
-   state on the button and readable errors (missing key, Tesseract not
-   found, DeepL quota…).
+   - The author has **3 monitors**: test with the window on each of them
+     and straddling two.
+   - Also fix these review notes from step 1:
+     - `i18n.DetectOS` on Linux must honour `LANGUAGE` first (GNU
+       gettext order: `LANGUAGE` — a colon-separated list such as
+       `fr:en`, take the first supported entry — then `LC_ALL`,
+       `LC_MESSAGES`, `LANG`; `LANGUAGE` is ignored when the locale is
+       `C`/`POSIX`).
+     - Add a `Makefile` (or Taskfile) with `run`, `build`, `test`, `vet`
+       targets that pass `-tags gtk3` on Linux, so the tag cannot be
+       forgotten; document it in the README.
+3. **Full pipeline + keyboard shortcut**: Translate button → capture →
+   `ocr.Recognize` → `deepl.Translate` → result panel. Run it in a
+   goroutine, with a "busy" state on the button and readable errors
+   (missing key, Tesseract not found, DeepL quota…).
+   - Keep the capture **in memory**; do not write it to disk any more
+     (everything the user translates would pile up in the cache). Saving
+     the capture stays available as a debug option only (off by default).
+   - **Global keyboard shortcut** for Translate (`Display.Hotkey`,
+     Ctrl+Shift+T by default): it must work while another window (the
+     video player) has the focus, so a page `keydown` listener is not
+     enough. Use a system-wide hotkey (X11 key grab / Windows
+     `RegisterHotKey`), for example `golang.design/x/hotkey`; check that
+     it works on Xfce/X11 and how it behaves with cgo + Wails' GTK main
+     loop. If the shortcut is already taken by another app, show a
+     translated error instead of failing silently. Also accept the
+     shortcut when transpane's own window has the focus.
 4. **Settings**: language lists filled by `Languages` (formality disabled
    when `SupportsFormality` is false), Test button (`Usage`), glossaries
    (`Glossaries`, they need an explicit source language), installed
-   Tesseract languages (`ocr.Languages`). Save the window position and size.
-5. **Comfort**: global keyboard shortcut (X11 + Windows), tray icon, copy to
-   clipboard, other display modes.
+   Tesseract languages (`ocr.Languages`), shortcut editor. Save the window
+   position and size.
+   - Restoring the position: `main.go` only restores it when X and Y are
+     ≥ 0, but with several monitors a monitor left of or above the primary
+     one has negative coordinates. Replace the `-1` sentinel with an
+     explicit "position saved" flag (or pointer), and if the saved
+     position is no longer on any connected monitor, centre the window.
+5. **Comfort**: tray icon, copy to clipboard, other display modes.
 6. **Packaging**: Linux binary (+ maybe .deb / AppImage), Windows binary.
    GitHub Actions CI if useful.
 
