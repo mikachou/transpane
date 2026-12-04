@@ -24,22 +24,30 @@ transpane has its own settings file, separate from deepl-cli's:
 - Linux: `~/.config/transpane/config.json`
 - Windows: `%AppData%\transpane\config.json`
 
-## Run the GUI prototype
+## Build and run the GUI prototype
 
 Linux needs Go with cgo, GTK 3 and WebKitGTK 4.1 (`webkit2gtk-4.1` on
 Arch/Manjaro, `libgtk-3-dev libwebkit2gtk-4.1-dev` on Debian/Ubuntu), and a
-running compositor:
+running compositor. Use the Makefile:
 
 ```sh
-go run -tags gtk3 .
+make run     # run the GUI (development build)
+make         # build bin/transpane (release build)
+make cli     # build bin/transpane-cli
+make test    # run the tests
+make vet     # vet the code (on Linux, the Windows code too)
 ```
 
-The `gtk3` tag is required: without it Wails builds for GTK4, where the
-window interior is not transparent. Captures are saved to
-`~/.cache/transpane/captures/` (`%LocalAppData%\transpane\captures\` on
-Windows).
+On Linux these targets pass `-tags gtk3`, which Wails needs: without it
+Wails builds for GTK4, where the window interior is not transparent (the
+program then prints a warning). With plain `go` commands, add the tag
+yourself: `go run -tags gtk3 .`.
 
-On Windows: `go run .` (WebView2 is part of Windows 10/11).
+Captures are saved to `~/.cache/transpane/captures/`
+(`%LocalAppData%\transpane\captures\` on Windows).
+
+On Windows: `go run .` (WebView2 is part of Windows 10/11), or `make` if
+GNU make is installed.
 
 ## Try the OCR + translation pipeline without the GUI
 

@@ -120,7 +120,7 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/ocr` | `Preprocess` (grayscale, upscaling, subtitles mode that keeps only white text), `Run` (tesseract in TSV mode), `FilterWords` (drops low-confidence words/lines), `CleanText` (lines → paragraph, hyphenation), `TesseractLang` (DeepL code → Tesseract pack), `FindTesseract` (PATH, then Windows folders) | tested, including with the real Tesseract |
 | `internal/config` | `Load`/`Save`/`Default`/`Path` | tested |
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
-| `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: env on Linux, UI language on Windows) | tested, including key/placeholder parity of the locale files |
+| `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: first supported `LANGUAGE` entry then `LC_ALL`/`LC_MESSAGES`/`LANG` on Linux, first supported preferred UI language on Windows) | tested, including key/placeholder parity of the locale files |
 | `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
 | `main.go`, `app.go`, `frontend/` | GUI prototype (steps 1–2): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover; Go errors reach the page as codes (`errors.go`, `err.cause.code` → `error.<code>`) | works on the author's Xfce (X11, 3 monitors, scale 1; scale 2 untested); Windows untested |
 
@@ -144,19 +144,9 @@ wide, busy area (sky, car, grass), the text comes out clean.
    - Capture the interior only: no title bar, no borders.
    - If the window itself shows up in the capture (depends on the
      compositor), hide it for ~80 ms while capturing.
-   **Done**: tested by the author on Xfce (3 monitors, another monitor as
-   primary, compositor off); a GDK scale of 2 is still untested. How it
-   works:
-   the page sends the area's rectangle and the viewport size in CSS px;
-   Go maps one onto the window's physical bounds (`window_windows.go`:
-   `PhysicalBounds`; `window_other.go`: GTK bounds × GDK scale, since Wails'
-   `PhysicalBounds` is unscaled on Linux). Pitfall: on X11
-   kbinani/screenshot measures from the first Xinerama screen (the
-   primary monitor), not from the root window — `Layout.Origin` corrects
-   it.
    - The author has **3 monitors**: test with the window on each of them
      and straddling two.
-   - Also fix these review notes from step 1:
+   - Also fix these review notes from step 1 (**done**):
      - `i18n.DetectOS` on Linux must honour `LANGUAGE` first (GNU
        gettext order: `LANGUAGE` — a colon-separated list such as
        `fr:en`, take the first supported entry — then `LC_ALL`,
@@ -165,6 +155,16 @@ wide, busy area (sky, car, grass), the text comes out clean.
      - Add a `Makefile` (or Taskfile) with `run`, `build`, `test`, `vet`
        targets that pass `-tags gtk3` on Linux, so the tag cannot be
        forgotten; document it in the README.
+   **Done**: tested by the author on Xfce (each of the 3 monitors, another
+   monitor as primary, compositor off); not tested yet: a GDK scale of 2,
+   the window straddling two monitors. How it works: the page sends the
+   area's rectangle and the viewport size in CSS px; Go maps one onto the
+   window's physical bounds (`window_windows.go`: `PhysicalBounds`;
+   `window_other.go`: GTK bounds × GDK scale, since Wails'
+   `PhysicalBounds` is unscaled on Linux). Pitfall: on X11
+   kbinani/screenshot measures from the first Xinerama screen (the
+   primary monitor), not from the root window — `Layout.Origin` corrects
+   it.
 3. **Full pipeline + keyboard shortcut**: Translate button → capture →
    `ocr.Recognize` → `deepl.Translate` → result panel. Run it in a
    goroutine, with a "busy" state on the button and readable errors
@@ -206,10 +206,14 @@ user can click the video underneath.
 
 ## Commands
 
+Prefer the Makefile: on Linux it always passes `-tags gtk3`.
+
 ```sh
-go test ./...                       # tests (the Tesseract test is skipped when deu is not installed)
-go run -tags gtk3 .                 # GUI (Linux: the gtk3 tag is required for transparency)
-go vet ./... && GOOS=windows go vet ./...
+make test                           # tests (the Tesseract test is skipped when deu is not installed)
+make run                            # GUI, development build
+make                                # bin/transpane, release build (Wails `production` tag)
+make vet                            # go vet, plus GOOS=windows go vet on Linux
+make cli                            # bin/transpane-cli
 go run ./cmd/transpane-cli -image capture.png -crop x,y,w,h -lang deu -save-pre /tmp/pre.png
 go run ./cmd/transpane-cli -image capture.png -translate -target FR   # key in transpane's config
 ```

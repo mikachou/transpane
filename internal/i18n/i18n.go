@@ -140,7 +140,7 @@ func Placeholders(msg string) []string {
 func (b *Bundle) Resolve(setting string) string {
 	lang := setting
 	if setting == Auto || setting == "" {
-		lang = DetectOS()
+		lang = DetectOS(b.Has)
 	}
 	if b.Has(lang) {
 		return lang

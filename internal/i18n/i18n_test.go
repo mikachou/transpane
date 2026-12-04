@@ -93,7 +93,7 @@ func TestResolve(t *testing.T) {
 		t.Errorf("Resolve(xx) = %q, want en", got)
 	}
 	got := b.Resolve(Auto)
-	if want := DetectOS(); b.Has(want) && got != want || !b.Has(want) && got != "en" {
+	if want := DetectOS(b.Has); b.Has(want) && got != want || !b.Has(want) && got != "en" {
 		t.Errorf("Resolve(auto) = %q with OS language %q", got, want)
 	}
 }
