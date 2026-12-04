@@ -124,7 +124,7 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
 | `internal/hotkey` | X11 global shortcut without cgo (xgb): `Parse` ("Super+Shift+T"), `New` grabs the key's keycode in **every layout group** on the default screen's root (sync grab: a press that is not the shortcut in the active group, read with `XkbGetState`, is replayed to the focused window), every CapsLock/NumLock variant, re-grab on `MappingNotify`; `ErrTaken`, `ErrInvalid` | tested (keymap fixture of us + fr bépo; real X server: double grab, XTEST press with `TRANSPANE_X11_KEYS=1`) |
 | `internal/pipeline` | `Pipeline.Run` = `Recognize` (OCR, `ErrNoText`) + `Translate` (DeepL), with timings; `SameText`, `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
-| `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`; `err.cause.code` → `error.<code>`), settings popover (UI language, OCR preprocessing), global shortcut, no focus stealing | step 3 implemented, see Steps |
+| `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`; `err.cause.code` → `error.<code>`), settings popover (UI language, OCR preprocessing), global shortcut, no focus stealing | steps 1–3 done on the author's Xfce; Windows untested |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). The
@@ -199,6 +199,9 @@ Tesseract 5.3.4.
    `ocr.Recognize` → `deepl.Translate` → result panel. Run it in a
    goroutine, with a "busy" state on the button and readable errors
    (missing key, Tesseract not found, DeepL quota…).
+   **Done** (PR #1): tested by the author on Xfce with his `us,fr(bepo)`
+   keyboard, the global shortcut used while the video player has the
+   focus; Windows and a GDK scale of 2 untested.
    - **No text found** (OCR returns nothing, e.g. dark text in `subtitles`
      mode, or no text at all): do not call DeepL; show a translated
      message ("No text found in the area") that suggests another
@@ -268,6 +271,10 @@ Tesseract 5.3.4.
    position and size.
    - Save the size **without** the result panel (`App.panel` holds its
      height while it is shown).
+   - With the shortcut editor, **remove the `oldDefaultHotkey` upgrade**
+     in `internal/config` (`Load` turns `Ctrl+Shift+T` into
+     `Super+Shift+T`): once users can choose their shortcut, someone who
+     picks Ctrl+Shift+T on purpose would see it replaced at every launch.
    - Restoring the position: `main.go` only restores it when X and Y are
      ≥ 0, but with several monitors a monitor left of or above the primary
      one has negative coordinates. Replace the `-1` sentinel with an
