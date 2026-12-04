@@ -2,6 +2,12 @@
 
 Usage (Pillow, the Roboto variable font from Google Fonts):
     python3 make_video_subtitle.py subtitle_video_de.png Roboto[wdth,wght].ttf
+    python3 make_video_subtitle.py subtitle_outline_de.png Roboto[wdth,wght].ttf outline
+
+The optional style is box (default: YouTube's translucent box), outline (a
+2 px black outline, no box: VLC, mpv, streaming services) or shadow (a drop
+shadow only, no box: white text over a bright sky is then lost, a known
+limit of the subtitles mode).
 
 Made for the tests instead of a real video capture, which is not ours to
 publish. The text is "Die Sonde misst seit Jahren winzige / Schwankungen im
@@ -20,6 +26,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 random.seed(7)
 OUT, FONT = sys.argv[1], sys.argv[2]
+STYLE = sys.argv[3] if len(sys.argv) > 3 else "box"
 W, H = 1008, 149
 S = 2  # supersampling
 
@@ -67,8 +74,14 @@ for line in lines:
     w = od.textlength(line, font=font)
     x = (W * S - w) / 2
     asc, desc = font.getmetrics()
-    od.rectangle([x - 10 * S, y - 4 * S, x + w + 10 * S, y + asc + desc + 2 * S], fill=(8, 8, 8, 185))
-    od.text((x, y), line, font=font, fill=(255, 255, 255, 255))
+    if STYLE == "outline":
+        od.text((x, y), line, font=font, fill=(255, 255, 255, 255), stroke_width=2 * S, stroke_fill=(0, 0, 0, 255))
+    elif STYLE == "shadow":
+        od.text((x + 3 * S, y + 3 * S), line, font=font, fill=(0, 0, 0, 200))
+        od.text((x, y), line, font=font, fill=(255, 255, 255, 255))
+    else:
+        od.rectangle([x - 10 * S, y - 4 * S, x + w + 10 * S, y + asc + desc + 2 * S], fill=(8, 8, 8, 185))
+        od.text((x, y), line, font=font, fill=(255, 255, 255, 255))
     y += asc + desc + 8 * S
 img = Image.alpha_composite(img.convert("RGBA"), over).convert("RGB")
 

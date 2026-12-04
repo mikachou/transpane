@@ -162,6 +162,7 @@ func TestRecognizeSubtitle(t *testing.T) {
 	}{
 		{"subtitle_de.png", []string{"Komet", "langsam", "Himmel", "Niemand", "woher", "kommt"}},
 		{"subtitle_video_de.png", []string{"Die", "Sonde", "Jahren", "winzige", "Schwankungen", "Magnetfeld", "Erde"}},
+		{"subtitle_outline_de.png", []string{"Die", "Sonde", "Jahren", "winzige", "Schwankungen", "Magnetfeld", "Erde"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
