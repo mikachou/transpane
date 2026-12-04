@@ -49,8 +49,13 @@ type OCR struct {
 }
 
 type Window struct {
-	X           int  `json:"x"`
-	Y           int  `json:"y"`
+	// X and Y are the window's position (logical pixels; negative on a
+	// monitor left of or above the primary one). They mean nothing until
+	// PositionSaved is true: the window then starts centred.
+	X             int  `json:"x"`
+	Y             int  `json:"y"`
+	PositionSaved bool `json:"position_saved"`
+	// Width and Height are the frame's size, without the result panel.
 	Width       int  `json:"width"`
 	Height      int  `json:"height"`
 	AlwaysOnTop bool `json:"always_on_top"`
@@ -85,16 +90,12 @@ type Debug struct {
 // left alone by browsers and terminals (Ctrl+Shift+T reopens a tab).
 const DefaultHotkey = "Super+Shift+T"
 
-// oldDefaultHotkey was the default until step 3. There is no shortcut
-// editor yet, so a config holding it was never chosen: Load upgrades it.
-const oldDefaultHotkey = "Ctrl+Shift+T"
-
 // Default returns the settings used on first launch.
 func Default() Config {
 	return Config{
 		DeepL:   DeepL{Server: "auto", SourceLang: "auto", TargetLang: "FR", Formality: "default"},
 		OCR:     OCR{FallbackLang: "eng+deu+fra", Mode: "subtitles", PSM: 6},
-		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true, HideOnCapture: "auto"},
+		Window:  Window{Width: 760, Height: 170, AlwaysOnTop: true, HideOnCapture: "auto"},
 		Display: Display{Language: "auto", Result: "panel", TrayIcon: true, Hotkey: DefaultHotkey},
 	}
 }
@@ -125,9 +126,6 @@ func Load() (Config, error) {
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Default(), fmt.Errorf("invalid config file %s: %w", p, err)
-	}
-	if cfg.Display.Hotkey == oldDefaultHotkey {
-		cfg.Display.Hotkey = DefaultHotkey
 	}
 	return cfg, nil
 }

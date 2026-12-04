@@ -6,8 +6,10 @@ A transparent, always-on-top window that you place over any text on screen
 **Status: work in progress.** Translate (button or Super+Shift+T, which works
 while another window has the focus) captures the area, reads its text with
 Tesseract and shows DeepL's translation under the window. The settings
-window is not there yet: the DeepL key goes in the config file
-(`"deepl": {"api_key": "…"}`).
+window (gear button, or the language chip) holds the DeepL key (with a Test
+button showing this month's usage), the languages, formality, glossary, the
+OCR language and the Translate shortcut. The window's position and size are
+remembered.
 
 ## Requirements
 

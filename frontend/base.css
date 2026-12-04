@@ -1,0 +1,90 @@
+/* Shared by the main window and the settings window: the mockup's dark
+   theme (blue accent #5B9DFF, Inter), buttons and form fields. */
+
+:root {
+  --accent: #5B9DFF;
+  --accent-hover: #78afff;
+  --bar-bg: #16181d;
+  --bar-fg: #e6e8ee;
+  --muted: #9aa1ae;
+  --hover: rgba(255, 255, 255, 0.08);
+  --panel-bg: rgba(22, 24, 29, 0.96);
+  --field-bg: #0f1115;
+  --field-border: rgba(255, 255, 255, 0.15);
+  --danger: #ff6b6b;
+  --ok: #5fd38d;
+  --border: 2px;
+  --radius: 8px;
+  --bar-h: 36px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  font-family: Inter, "Segoe UI", "Noto Sans", system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--bar-fg);
+}
+
+button {
+  --wails-draggable: no-drag;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  flex: none;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+
+.icon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.icon:hover { background: var(--hover); color: var(--bar-fg); }
+.icon.close:hover { background: var(--danger); color: #fff; }
+
+.primary {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #0b1220;
+  font-weight: 600;
+}
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+
+.secondary {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 5px;
+  background: var(--field-bg);
+  white-space: nowrap;
+}
+.secondary:hover:not(:disabled) { border-color: var(--accent); }
+
+.field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.field select,
+.field input[type="text"],
+.field input[type="password"] {
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  color: var(--bar-fg);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: 5px;
+  padding: 5px 7px;
+}
+.field select:disabled { opacity: 0.55; }
+.field :focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

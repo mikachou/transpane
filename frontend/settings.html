@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main class="settings">
+    <section aria-labelledby="sec-deepl">
+      <h2 id="sec-deepl" data-i18n="settings.section.deepl"></h2>
+
+      <div class="field">
+        <label for="api-key" data-i18n="settings.api_key"></label>
+        <div class="row">
+          <input id="api-key" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.api_key_placeholder">
+          <button id="api-key-toggle" class="icon" type="button" data-i18n-title="settings.api_key_show">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <button id="api-key-test" class="secondary" type="button" data-i18n="settings.test"></button>
+        </div>
+        <p id="api-key-status" class="hint" data-i18n="settings.api_key_hint"></p>
+      </div>
+
+      <div class="pair">
+        <div class="field">
+          <label for="source-lang" data-i18n="settings.source"></label>
+          <select id="source-lang"></select>
+        </div>
+        <div class="field">
+          <label for="target-lang" data-i18n="settings.target"></label>
+          <select id="target-lang"></select>
+        </div>
+      </div>
+      <p id="lists-status" class="hint" hidden></p>
+
+      <div class="field">
+        <label for="formality" data-i18n="settings.formality"></label>
+        <select id="formality"></select>
+        <p id="formality-hint" class="hint" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="glossary" data-i18n="settings.glossary"></label>
+        <select id="glossary"></select>
+        <p id="glossary-hint" class="hint" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="server" data-i18n="settings.server"></label>
+        <select id="server"></select>
+      </div>
+    </section>
+
+    <section aria-labelledby="sec-ocr">
+      <h2 id="sec-ocr" data-i18n="settings.section.ocr"></h2>
+
+      <div class="field">
+        <label for="ocr-lang" data-i18n="settings.ocr_lang"></label>
+        <select id="ocr-lang"></select>
+        <p id="ocr-lang-hint" class="hint" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="ocr-mode" data-i18n="settings.ocr_mode"></label>
+        <select id="ocr-mode"></select>
+      </div>
+
+      <div class="field">
+        <label for="tesseract-path" data-i18n="settings.tesseract_path"></label>
+        <input id="tesseract-path" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="settings.tesseract_path_placeholder">
+        <p class="hint" data-i18n="settings.tesseract_path_hint"></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="sec-window">
+      <h2 id="sec-window" data-i18n="settings.section.window"></h2>
+
+      <div class="field">
+        <span id="hotkey-label" data-i18n="settings.hotkey"></span>
+        <div class="row wrap">
+          <button id="hotkey" class="hotkey" type="button" aria-labelledby="hotkey-label hotkey"></button>
+          <button id="hotkey-default" class="secondary" type="button" data-i18n="settings.hotkey_default"></button>
+          <button id="hotkey-off" class="secondary" type="button" data-i18n="settings.hotkey_off"></button>
+        </div>
+        <p id="hotkey-hint" class="hint" role="status" hidden></p>
+      </div>
+
+      <label class="check">
+        <input id="always-on-top" type="checkbox">
+        <span data-i18n="settings.always_on_top"></span>
+      </label>
+
+      <div class="field">
+        <label for="hide-on-capture" data-i18n="settings.hide_on_capture"></label>
+        <select id="hide-on-capture"></select>
+        <p class="hint" data-i18n="settings.hide_on_capture_hint"></p>
+      </div>
+
+      <div class="field">
+        <label for="ui-language" data-i18n="settings.ui_language"></label>
+        <select id="ui-language"></select>
+      </div>
+    </section>
+
+    <p id="status" class="status" role="status" hidden></p>
+  </main>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

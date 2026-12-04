@@ -124,7 +124,8 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
 | `internal/hotkey` | X11 global shortcut without cgo (xgb): `Parse` ("Super+Shift+T"), `New` grabs the key's keycode in **every layout group** on the default screen's root (sync grab: a press that is not the shortcut in the active group, read with `XkbGetState`, is replayed to the focused window), every CapsLock/NumLock variant, re-grab on `MappingNotify`; `ErrTaken`, `ErrInvalid` | tested (keymap fixture of us + fr bépo; real X server: double grab, XTEST press with `TRANSPANE_X11_KEYS=1`) |
 | `internal/pipeline` | `Pipeline.Run` = `Recognize` (OCR, `ErrNoText`) + `Translate` (DeepL), with timings; `SameText`, `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
-| `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`; `err.cause.code` → `error.<code>`), settings popover (UI language, OCR preprocessing), global shortcut, no focus stealing | steps 1–3 done on the author's Xfce; Windows untested |
+| `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`, `withCode`; `err.cause.code` → `error.<code>`), global shortcut, no focus stealing | steps 1–3 done on the author's Xfce; Windows untested |
+| `settings.go`, `settings_window.go`, `placement.go`, `frontend/settings.*`, `frontend/common.js`, `frontend/base.css` | Step 4: settings window, shortcut editor, saved window position and size | implemented, to be tested on Xfce |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). The
@@ -280,6 +281,39 @@ Tesseract 5.3.4.
      one has negative coordinates. Replace the `-1` sentinel with an
      explicit "position saved" flag (or pointer), and if the saved
      position is no longer on any connected monitor, centre the window.
+   **Implemented** (to be tested by the author on Xfce). How it works:
+   - The settings are a **second Wails window** (`settings.html`,
+     decorated, `AlwaysOnTop` so the main window does not cover it),
+     created on demand by `App.OpenSettings` (gear or chip), single
+     instance. Closing it does not quit; closing the main window quits
+     (`WindowClosing` → `app.Quit`). Changes apply at once: the page sends
+     the whole `Settings` object to `SetSettings` (checked by the pure
+     `normalize`: glossary dropped when the source is auto), and Go emits
+     `transpane:ui` with the new `UIState` to every window.
+   - Formality is offered as default / `prefer_more` / `prefer_less`
+     (DeepL never fails on those), the select disabled when the target's
+     `supports_formality` is false. Glossaries listed are those of the
+     language pair (base codes: EN-GB ↔ en).
+   - DeepL lists are cached in memory per key + server; the Test button
+     checks the key as typed (`TestDeepL` → `Usage`).
+   - Shortcut editor: clicking it calls `SuspendHotkey` (the grab is
+     released so the current shortcut reaches the page), keydown builds
+     the accelerator (letters from `e.key`, so the active layout counts,
+     like `internal/hotkey`; digits/F-keys/Space from `e.code`; Super from
+     `metaKey`, `getModifierState("Meta"|"OS"|"Super")` or a tracked
+     Super keydown; `console.debug` logs what WebKitGTK reports), then
+     `SetHotkey` (canonicalised with `hotkey.Parse`; the old grab is
+     released **before** binding, and bound again if the new one fails).
+     A hint shows when modifiers came without a key (xfwm4 keeps some
+     Super combinations) or nothing came in 5 s. Escape, blur or closing
+     the window resume the old shortcut. `oldDefaultHotkey` is gone.
+   - Position: `Window.PositionSaved` replaces the `-1` sentinel (an old
+     config starts centred). Moves and resizes (`events.Common.WindowDidMove`
+     / `WindowDidResize`) are saved 1 s after the last one, without the
+     result panel (`withoutPanel`, panel above or below), and flushed in
+     `OnShutdown`; ignored while minimised or hidden for a capture/restore
+     (`App.hidden`). At `ApplicationStarted`, `checkPlacement` centres the
+     window when its title bar is on no screen (`titleBarVisible`).
 5. **Comfort**: tray icon, copy to clipboard, other display modes.
    - Optional auto-close of the result panel after N seconds (setting, off
      by default).

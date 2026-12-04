@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"image"
 	"log"
 	"os"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/mikachou/transpane/internal/capture"
 	"github.com/mikachou/transpane/internal/config"
-	"github.com/mikachou/transpane/internal/deepl"
 	"github.com/mikachou/transpane/internal/i18n"
 	"github.com/mikachou/transpane/internal/ocr"
 	"github.com/mikachou/transpane/internal/pipeline"
@@ -38,28 +36,67 @@ type App struct {
 
 	busy          atomic.Bool // a translation is running
 	hotkeyPending atomic.Bool // the shortcut was pressed, the page not told yet
+	// hidden is true while the window is hidden for a capture or being
+	// restored from the panel: its moves then are not saved.
+	hidden atomic.Bool
 
-	mu           sync.Mutex
-	cfg          config.Config
-	hotkey       string        // accelerator bound system-wide, "" if none
-	hotkeyStatus *HotkeyStatus // nil until registerHotkey has run
-	unbindHotkey func()        // releases the bound shortcut
-	panel        panelState
+	// bind binds a shortcut system-wide; nil means bindHotkey (tests fake it).
+	bind func(accel string, fire func(), debug bool) (func(), error)
+	// hotkeyMu serialises binding, releasing and suspending the shortcut.
+	hotkeyMu sync.Mutex
+
+	settingsMu  sync.Mutex                 // serialises OpenSettings
+	settingsWin *application.WebviewWindow // nil while closed
+
+	mu              sync.Mutex
+	cfg             config.Config
+	hotkey          string        // accelerator bound system-wide, "" if none
+	hotkeyStatus    *HotkeyStatus // nil until registerHotkey has run
+	hotkeySuspended bool          // released while the settings record a new one
+	unbindHotkey    func()        // releases the bound shortcut
+	panel           panelState
+	langCache       map[string]DeepLLanguages // by server + key
+	place           placement
+}
+
+// eventUI carries the new UIState to every window after a settings change.
+const eventUI = "transpane:ui"
+
+// emit sends an event to every window (a no-op in tests, without an app).
+func (a *App) emit(name string, data any) {
+	if a.app != nil {
+		a.app.Event.Emit(name, data)
+	}
+}
+
+// applyTitles translates the windows' titles. On Linux the frameless main
+// window keeps the app name in the panel; the settings window is decorated.
+func (a *App) applyTitles(lang string) {
+	if a.window != nil {
+		a.window.SetTitle(a.i18n.T(lang, "app.title", nil))
+	}
+	a.settingsMu.Lock()
+	w := a.settingsWin
+	a.settingsMu.Unlock()
+	if w != nil {
+		w.SetTitle(a.i18n.T(lang, "settings.window_title", nil))
+	}
 }
 
 // UIState is what the front end needs to render its text.
 type UIState struct {
-	Setting      string            `json:"setting"`      // "auto" or a language code
-	Lang         string            `json:"lang"`         // resolved language
-	OSLang       string            `json:"osLang"`       // language "auto" resolves to
-	Supported    []string          `json:"supported"`    // available UI languages
-	Messages     map[string]string `json:"messages"`     // key → text, English filling the gaps
-	SourceLang   string            `json:"sourceLang"`   // DeepL source ("auto" or a code)
-	TargetLang   string            `json:"targetLang"`   // DeepL target code
-	OCRMode      string            `json:"ocrMode"`      // preprocessing: subtitles | auto | none
-	OCRModes     []string          `json:"ocrModes"`     // the modes offered
-	Hotkey       string            `json:"hotkey"`       // Display.Hotkey ("" = none)
-	HotkeyStatus *HotkeyStatus     `json:"hotkeyStatus"` // null while not registered yet
+	Setting      string            `json:"setting"`       // "auto" or a language code
+	Lang         string            `json:"lang"`          // resolved language
+	OSLang       string            `json:"osLang"`        // language "auto" resolves to
+	Supported    []string          `json:"supported"`     // available UI languages
+	Messages     map[string]string `json:"messages"`      // key → text, English filling the gaps
+	SourceLang   string            `json:"sourceLang"`    // DeepL source ("auto" or a code)
+	TargetLang   string            `json:"targetLang"`    // DeepL target code
+	OCRMode      string            `json:"ocrMode"`       // preprocessing: subtitles | auto | none
+	OCRModes     []string          `json:"ocrModes"`      // the modes offered
+	Hotkey       string            `json:"hotkey"`        // Display.Hotkey ("" = none)
+	HotkeyDef    string            `json:"defaultHotkey"` // config.DefaultHotkey
+	HotkeyStatus *HotkeyStatus     `json:"hotkeyStatus"`  // null while not registered yet
 }
 
 func (a *App) state() UIState {
@@ -76,6 +113,7 @@ func (a *App) state() UIState {
 		OCRMode:      a.cfg.OCR.Mode,
 		OCRModes:     slices.Clone(ocrModes),
 		Hotkey:       a.cfg.Display.Hotkey,
+		HotkeyDef:    config.DefaultHotkey,
 		HotkeyStatus: a.hotkeyStatus,
 	}
 }
@@ -87,56 +125,25 @@ func (a *App) UI() UIState {
 	return a.state()
 }
 
-// SetLanguage changes the UI language ("auto" or a supported code), saves
-// it and returns the new state. It applies at once, without a restart.
-func (a *App) SetLanguage(setting string) (UIState, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if setting != i18n.Auto && !slices.Contains(a.i18n.Supported(), setting) {
-		return a.state(), fmt.Errorf("unsupported language %q", setting)
-	}
-	a.cfg.Display.Language = setting
-	if a.window != nil {
-		a.window.SetTitle(a.i18n.T(a.i18n.Resolve(setting), "app.title", nil))
-	}
-	if err := config.Save(a.cfg); err != nil {
-		return a.state(), err
-	}
-	return a.state(), nil
-}
-
-// SetOCRMode changes the OCR preprocessing (subtitles | auto | none), saves
-// it and returns the new state.
-func (a *App) SetOCRMode(mode string) (UIState, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if !slices.Contains(ocrModes, mode) {
-		return a.state(), fmt.Errorf("unknown OCR mode %q", mode)
-	}
-	a.cfg.OCR.Mode = mode
-	if err := config.Save(a.cfg); err != nil {
-		return a.state(), err
-	}
-	return a.state(), nil
-}
-
 // hider adapts the Wails window to capture.Window. Show puts the window
 // back where it was, since the window manager may place it anew (xfwm4
 // moves it up near the bottom of the screen) while GTK still reports the
 // old position, and never activates it (the video player keeps the focus).
 type hider struct {
-	w    *application.WebviewWindow
+	a    *App
 	x, y int
 }
 
 func (h *hider) Hide() {
-	h.x, h.y = h.w.Position()
-	hideWindow(h.w)
+	h.a.hidden.Store(true)
+	h.x, h.y = h.a.window.Position()
+	hideWindow(h.a.window)
 }
 
 func (h *hider) Show() {
-	showInactive(h.w)
-	h.w.SetPosition(h.x, h.y)
+	showInactive(h.a.window)
+	h.a.window.SetPosition(h.x, h.y)
+	h.a.hidden.Store(false)
 }
 
 // TranslateResult is one translation, as the page shows it.
@@ -193,12 +200,6 @@ func (a *App) Translate(x, y, w, h, viewW, viewH float64, shown string) (Transla
 		return out, nil
 	}
 	res, err = a.pipe.Translate(ctx, res, cfg)
-	if errors.Is(err, deepl.ErrNoAPIKey) {
-		// Until the settings have a key field (step 4), say where it goes.
-		if p, perr := config.Path(); perr == nil {
-			err = fmt.Errorf("%w: set deepl.api_key in %s", err, p)
-		}
-	}
 	if err != nil {
 		return TranslateResult{}, translateError(err)
 	}
@@ -232,7 +233,7 @@ func (a *App) capture(x, y, w, h, viewW, viewH float64) (*image.RGBA, error) {
 	if err != nil {
 		return nil, err
 	}
-	return capture.Grab(r, capture.Options{Hide: hide, Window: &hider{w: a.window}})
+	return capture.Grab(r, capture.Options{Hide: hide, Window: &hider{a: a}})
 }
 
 // saveCapture writes img to the cache folder (debug option only).

@@ -43,12 +43,16 @@ func captureError(err error) error {
 }
 
 // translateError gives an OCR / DeepL error its code.
-func translateError(err error) error {
+func translateError(err error) error { return withCode(err, "translate_failed") }
+
+// withCode gives err the code of the OCR / DeepL failure it wraps, or
+// fallback when it is none of them. An error that has a code keeps it.
+func withCode(err error, fallback string) error {
 	var ue *uiError
 	if errors.As(err, &ue) {
 		return err
 	}
-	code := "translate_failed"
+	code := fallback
 	switch {
 	case errors.Is(err, pipeline.ErrNoText):
 		code = "no_text"
@@ -68,6 +72,8 @@ func translateError(err error) error {
 		code = "deepl_network"
 	case errors.Is(err, context.DeadlineExceeded):
 		code = "timeout"
+	case fallback != "translate_failed":
+		// The prefixes below only tell a failed translation apart.
 	case strings.HasPrefix(err.Error(), "tesseract"):
 		code = "ocr_failed"
 	case strings.HasPrefix(err.Error(), "DeepL"):
