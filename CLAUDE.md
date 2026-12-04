@@ -53,6 +53,17 @@ font, 2 px border, 8 px corner radius.
   `AlwaysOnTop`, transparent background, Linux translucency,
   `--wails-draggable`) must be confirmed, do not make them up. Plain
   HTML/CSS/JS front end (no framework) unless there is a real need.
+  - Pinned to **Wails v3.1.0**. No npm, no bundler, no generated bindings:
+    the page imports `/wails/runtime.js` (served by
+    `application.BundledAssetFileServer`) and calls Go with
+    `Call.ByName("main.App.<Method>", …)`.
+  - **Linux builds need `-tags gtk3`** (WebKitGTK 4.1): Wails v3.1 defaults
+    to GTK4, whose `setTransparent` is a no-op, so the interior is opaque.
+    `gtk_linux.go` logs a warning in a build without the tag.
+  - On Linux, Wails ignores `SetTitle` for frameless windows: the panel
+    shows the app name (`transpane`), not the translated title.
+  - Frameless resizing is done by the Wails JS runtime (5 px edges, corners
+    +10 px).
 - **Platforms:** Linux first (Xfce, **X11**, xfwm4 with its compositor on),
   Windows 10/11 next. **Wayland is out of scope.** macOS is not targeted.
 - **OCR: the Tesseract command-line tool** (no cgo / gosseract). Done in
@@ -106,6 +117,9 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/ocr` | `Preprocess` (grayscale, upscaling, subtitles mode that keeps only white text), `Run` (tesseract in TSV mode), `FilterWords` (drops low-confidence words/lines), `CleanText` (lines → paragraph, hyphenation), `TesseractLang` (DeepL code → Tesseract pack), `FindTesseract` (PATH, then Windows folders) | tested, including with the real Tesseract |
 | `internal/config` | `Load`/`Save`/`Default`/`Path` | tested |
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
+| `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: env on Linux, UI language on Windows) | tested, including key/placeholder parity of the locale files |
+| `internal/capture` | minimal: `Rect` (kbinani/screenshot, physical pixels), `SavePNG`; HiDPI/multi-monitor work is step 2 | tested (no screen needed) |
+| `main.go`, `app.go`, `frontend/` | GUI prototype (step 1): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover | checked on the author's Xfce (X11, 3 monitors, scale 1) by Claude; awaiting the author's test |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
@@ -148,6 +162,7 @@ user can click the video underneath.
 
 ```sh
 go test ./...                       # tests (the Tesseract test is skipped when deu is not installed)
+go run -tags gtk3 .                 # GUI (Linux: the gtk3 tag is required for transparency)
 go vet ./... && GOOS=windows go vet ./...
 go run ./cmd/transpane-cli -image capture.png -crop x,y,w,h -lang deu -save-pre /tmp/pre.png
 go run ./cmd/transpane-cli -image capture.png -translate -target FR   # key in transpane's config

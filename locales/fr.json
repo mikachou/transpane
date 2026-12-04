@@ -1,0 +1,21 @@
+{
+  "app.title": "Capture & Traduction",
+  "titlebar.drag": "Glisser pour déplacer",
+  "titlebar.lang_chip": "{source} → {target}",
+  "titlebar.lang_chip_tooltip": "Langues (ouvre les réglages)",
+  "titlebar.settings": "Réglages",
+  "titlebar.translate": "Traduire",
+  "titlebar.translate_tooltip": "Capturer la zone et la traduire",
+  "titlebar.minimise": "Réduire",
+  "titlebar.close": "Fermer",
+  "lang.auto": "Auto",
+  "settings.title": "Réglages",
+  "settings.ui_language": "Langue de l'interface",
+  "settings.ui_language_auto": "Système ({lang})",
+  "settings.close": "Fermer les réglages",
+  "capture.busy": "Capture…",
+  "capture.saved": "Capture enregistrée : {path}",
+  "error.capture_failed": "La capture a échoué.",
+  "error.config_save": "Impossible d'enregistrer les réglages.",
+  "error.details": "Détails : {details}"
+}

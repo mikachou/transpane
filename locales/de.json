@@ -1,0 +1,21 @@
+{
+  "app.title": "Erfassen & Übersetzen",
+  "titlebar.drag": "Zum Verschieben ziehen",
+  "titlebar.lang_chip": "{source} → {target}",
+  "titlebar.lang_chip_tooltip": "Sprachen (öffnet die Einstellungen)",
+  "titlebar.settings": "Einstellungen",
+  "titlebar.translate": "Übersetzen",
+  "titlebar.translate_tooltip": "Bereich erfassen und übersetzen",
+  "titlebar.minimise": "Minimieren",
+  "titlebar.close": "Schließen",
+  "lang.auto": "Auto",
+  "settings.title": "Einstellungen",
+  "settings.ui_language": "Sprache der Oberfläche",
+  "settings.ui_language_auto": "System ({lang})",
+  "settings.close": "Einstellungen schließen",
+  "capture.busy": "Erfassung läuft…",
+  "capture.saved": "Aufnahme gespeichert: {path}",
+  "error.capture_failed": "Die Aufnahme ist fehlgeschlagen.",
+  "error.config_save": "Die Einstellungen konnten nicht gespeichert werden.",
+  "error.details": "Details: {details}"
+}

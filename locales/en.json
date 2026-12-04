@@ -1,0 +1,21 @@
+{
+  "app.title": "Capture & Translate",
+  "titlebar.drag": "Drag to move",
+  "titlebar.lang_chip": "{source} → {target}",
+  "titlebar.lang_chip_tooltip": "Languages (open the settings)",
+  "titlebar.settings": "Settings",
+  "titlebar.translate": "Translate",
+  "titlebar.translate_tooltip": "Capture the area and translate it",
+  "titlebar.minimise": "Minimise",
+  "titlebar.close": "Close",
+  "lang.auto": "Auto",
+  "settings.title": "Settings",
+  "settings.ui_language": "Interface language",
+  "settings.ui_language_auto": "System ({lang})",
+  "settings.close": "Close the settings",
+  "capture.busy": "Capturing…",
+  "capture.saved": "Capture saved: {path}",
+  "error.capture_failed": "The capture failed.",
+  "error.config_save": "The settings could not be saved.",
+  "error.details": "Details: {details}"
+}

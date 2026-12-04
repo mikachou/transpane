@@ -4,7 +4,8 @@ A transparent, always-on-top window that you place over any text on screen
 (subtitles, images, apps) to translate it with DeepL in one click.
 
 **Status: work in progress.** The OCR and DeepL building blocks are ready;
-the GUI (Wails) is next.
+the GUI (Wails v3) is a window prototype: the Translate button only saves
+a capture of the area for now.
 
 ## Requirements
 
@@ -22,6 +23,23 @@ transpane has its own settings file, separate from deepl-cli's:
 
 - Linux: `~/.config/transpane/config.json`
 - Windows: `%AppData%\transpane\config.json`
+
+## Run the GUI prototype
+
+Linux needs Go with cgo, GTK 3 and WebKitGTK 4.1 (`webkit2gtk-4.1` on
+Arch/Manjaro, `libgtk-3-dev libwebkit2gtk-4.1-dev` on Debian/Ubuntu), and a
+running compositor:
+
+```sh
+go run -tags gtk3 .
+```
+
+The `gtk3` tag is required: without it Wails builds for GTK4, where the
+window interior is not transparent. Captures are saved to
+`~/.cache/transpane/captures/` (`%LocalAppData%\transpane\captures\` on
+Windows).
+
+On Windows: `go run .` (WebView2 is part of Windows 10/11).
 
 ## Try the OCR + translation pipeline without the GUI
 
