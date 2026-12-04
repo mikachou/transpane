@@ -181,6 +181,11 @@ wide, busy area (sky, car, grass), the text comes out clean.
      loop. If the shortcut is already taken by another app, show a
      translated error instead of failing silently. Also accept the
      shortcut when transpane's own window has the focus.
+   - **Do not steal the focus**: when the shortcut is used, the video
+     player has the focus and must keep it. Check that capturing (including
+     when `Grab` hides and shows the window again) and showing the result
+     never activate transpane's window; the user must be able to keep
+     using the player's own keys (space to pause…) right after.
 4. **Settings**: language lists filled by `Languages` (formality disabled
    when `SupportsFormality` is false), Test button (`Usage`), glossaries
    (`Glossaries`, they need an explicit source language), installed
