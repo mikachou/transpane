@@ -66,6 +66,9 @@ font, 2 px border, 8 px corner radius.
     +10 px).
 - **Platforms:** Linux first (Xfce, **X11**, xfwm4 with its compositor on),
   Windows 10/11 next. **Wayland is out of scope.** macOS is not targeted.
+  **Xfce is the priority**: each step must work there. The author will
+  test Windows only at the end of the project, so keep the Windows code
+  compiling (`GOOS=windows go vet ./...`) but do not block on it.
 - **OCR: the Tesseract command-line tool** (no cgo / gosseract). Done in
   `internal/ocr`.
 - **DeepL:** `internal/deepl`, adapted from
@@ -119,7 +122,7 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
 | `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: env on Linux, UI language on Windows) | tested, including key/placeholder parity of the locale files |
 | `internal/capture` | minimal: `Rect` (kbinani/screenshot, physical pixels), `SavePNG`; HiDPI/multi-monitor work is step 2 | tested (no screen needed) |
-| `main.go`, `app.go`, `frontend/` | GUI prototype (step 1): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover | checked on the author's Xfce (X11, 3 monitors, scale 1) by Claude; awaiting the author's test |
+| `main.go`, `app.go`, `frontend/` | GUI prototype (step 1): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover | works on the author's Xfce (X11, 3 monitors, scale 1); Windows untested |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
@@ -130,8 +133,8 @@ wide, busy area (sky, car, grass), the text comes out clean.
 1. **Window prototype (the riskiest part, do it first)**: frameless Wails
    window, transparent interior, always on top, draggable by the title bar,
    resizable, can be minimised to the panel. One button that captures the
-   interior area and saves it as a PNG. The author tests it on his Xfce,
-   then on Windows. Do not move on until it works on his machine.
+   interior area and saves it as a PNG. **Done**: tested by the author on
+   Xfce (Windows is tested at the end of the project).
    Set up `internal/i18n` and the three locale files here already, even
    for the few labels of the prototype.
 2. **`internal/capture`**: capture a screen rectangle (X11 + Windows), for
