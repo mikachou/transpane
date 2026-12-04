@@ -2,6 +2,7 @@ package ocr
 
 import (
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	_ "image/png"
@@ -126,5 +127,17 @@ func TestRecognizeSubtitle(t *testing.T) {
 	const want = "Der Komet zieht langsam über den Himmel. Niemand weiß, woher er kommt."
 	if got != want {
 		t.Errorf("Recognize = %q\nwant        %q", got, want)
+	}
+}
+
+func TestTesseractError(t *testing.T) {
+	stderr := "Error opening data file /usr/share/tessdata/xyz.traineddata\n" +
+		"Failed loading language 'xyz'\nTesseract couldn't load any languages!\n"
+	if err := tesseractError(stderr, errors.New("exit status 1")); !errors.Is(err, ErrLanguageMissing) {
+		t.Errorf("missing pack: err = %v, want ErrLanguageMissing", err)
+	}
+	err := tesseractError("", errors.New("exit status 1"))
+	if errors.Is(err, ErrLanguageMissing) || err.Error() != "tesseract failed: exit status 1" {
+		t.Errorf("other failure: err = %v", err)
 	}
 }

@@ -49,6 +49,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	cfg.DeepL.APIKey = "secret:fx"
 	cfg.DeepL.TargetLang = "EN-GB"
 	cfg.Window.X, cfg.Window.Y = 315, 656
+	cfg.Debug.SaveCaptures = true
 	if err := Save(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestLoadKeepsDefaultsForMissingKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DeepL.APIKey != "k" || cfg.DeepL.TargetLang != "FR" || cfg.OCR.Mode != "subtitles" {
+	if cfg.DeepL.APIKey != "k" || cfg.DeepL.TargetLang != "FR" || cfg.OCR.Mode != "subtitles" || cfg.Debug.SaveCaptures {
 		t.Errorf("got %+v", cfg)
 	}
 }

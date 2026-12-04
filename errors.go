@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/mikachou/transpane/internal/capture"
+	"github.com/mikachou/transpane/internal/deepl"
+	"github.com/mikachou/transpane/internal/ocr"
+	"github.com/mikachou/transpane/internal/pipeline"
 )
 
 // uiError is an error the front end shows as a translated message: Wails
@@ -33,6 +38,40 @@ func captureError(err error) error {
 		code = "capture_offscreen"
 	case errors.Is(err, capture.ErrEmptyRect):
 		code = "capture_empty"
+	}
+	return &uiError{code: code, err: err}
+}
+
+// translateError gives an OCR / DeepL error its code.
+func translateError(err error) error {
+	var ue *uiError
+	if errors.As(err, &ue) {
+		return err
+	}
+	code := "translate_failed"
+	switch {
+	case errors.Is(err, pipeline.ErrNoText):
+		code = "no_text"
+	case errors.Is(err, ocr.ErrTesseractNotFound):
+		code = "ocr_no_tesseract"
+	case errors.Is(err, ocr.ErrLanguageMissing):
+		code = "ocr_lang_missing"
+	case errors.Is(err, deepl.ErrNoAPIKey):
+		code = "deepl_no_key"
+	case errors.Is(err, deepl.ErrAuth):
+		code = "deepl_auth"
+	case errors.Is(err, deepl.ErrQuotaExceeded):
+		code = "deepl_quota"
+	case errors.Is(err, deepl.ErrTooMany):
+		code = "deepl_too_many"
+	case errors.Is(err, deepl.ErrNetwork):
+		code = "deepl_network"
+	case errors.Is(err, context.DeadlineExceeded):
+		code = "timeout"
+	case strings.HasPrefix(err.Error(), "tesseract"):
+		code = "ocr_failed"
+	case strings.HasPrefix(err.Error(), "DeepL"):
+		code = "deepl_failed"
 	}
 	return &uiError{code: code, err: err}
 }

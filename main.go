@@ -8,6 +8,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/mikachou/transpane/internal/config"
 	"github.com/mikachou/transpane/internal/i18n"
@@ -58,6 +59,12 @@ func main() {
 		opts.InitialPosition = application.WindowCentered
 	}
 	svc.window = app.Window.NewWithOptions(opts)
+
+	// The global shortcut is bound once the app runs: Wails then reports at
+	// once whether the OS accepted it (another app may own the key).
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		svc.registerHotkey()
+	})
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

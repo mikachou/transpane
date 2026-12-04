@@ -26,6 +26,7 @@ type Config struct {
 	OCR     OCR     `json:"ocr"`
 	Window  Window  `json:"window"`
 	Display Display `json:"display"`
+	Debug   Debug   `json:"debug"`
 }
 
 type DeepL struct {
@@ -67,6 +68,14 @@ type Display struct {
 	AutoRetranslate bool   `json:"auto_retranslate"`
 	TrayIcon        bool   `json:"tray_icon"`
 	Hotkey          string `json:"hotkey"`
+}
+
+// Debug holds developer options, all off by default.
+type Debug struct {
+	// SaveCaptures writes every capture as a PNG to the cache folder
+	// (UserCacheDir/transpane/captures). Off by default: what the user
+	// translates must not pile up on disk.
+	SaveCaptures bool `json:"save_captures"`
 }
 
 // Default returns the settings used on first launch.

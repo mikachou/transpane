@@ -122,7 +122,8 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
 | `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: first supported `LANGUAGE` entry then `LC_ALL`/`LC_MESSAGES`/`LANG` on Linux, first supported preferred UI language on Windows) | tested, including key/placeholder parity of the locale files |
 | `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
-| `main.go`, `app.go`, `frontend/` | GUI prototype (steps 1–2): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover; Go errors reach the page as codes (`errors.go`, `err.cause.code` → `error.<code>`) | works on the author's Xfce (X11, 3 monitors, scale 1; scale 2 untested); Windows untested |
+| `internal/pipeline` | `Pipeline.Run` (capture image → `ocr.Recognize` → `deepl.Translate`, timings; `ErrNoText` without calling DeepL), `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
+| `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`; `err.cause.code` → `error.<code>`), settings popover (UI language, OCR preprocessing), global shortcut, no focus stealing | step 3 implemented, see Steps |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
@@ -191,11 +192,39 @@ wide, busy area (sky, car, grass), the text comes out clean.
      when `Grab` hides and shows the window again) and showing the result
      never activate transpane's window; the user must be able to keep
      using the player's own keys (space to pause…) right after.
+   **Implemented** (to be tested by the author on Xfce). How it works:
+   - The capture stays in memory; `debug.save_captures` (config, off by
+     default) also writes it to `UserCacheDir/transpane/captures/`. No
+     DeepL key yet in the settings (step 4): the error details give the
+     config path.
+   - Shortcut: Wails' own `app.GlobalShortcut` (X11 `XGrabKey` on its own
+     connection, every CapsLock/NumLock variant; Windows `RegisterHotKey`),
+     registered by Go on `ApplicationStarted` (Wails then reports the OS's
+     refusal at once). The status is in `UIState.hotkeyStatus` and sent as
+     the `transpane:hotkey` event; a press emits `transpane:translate` and
+     the page runs the same code as the button. A page `keydown` matches
+     the shortcut too, for when the grab failed and our window is focused.
+   - Focus, checked with `xdotool getactivewindow` on xfwm4: before any
+     remap, `focus_gtk3.go` sets `focus_on_map` FALSE, `_NET_WM_USER_TIME`
+     0 and `accept_focus` FALSE (back to TRUE after 500 ms). Pitfalls
+     found: a plain `gtk_window_deiconify` of the iconic window still gets
+     the focus from xfwm4, so restoring from the panel = hide (withdraw) +
+     deiconify while unmapped + inactive show, then re-apply keep-above
+     (lost on the way); xfwm4 also re-places a remapped window near the
+     bottom of the screen (19 px up) while GTK still reports the old
+     position, so the saved position is always set again after a show.
+     Windows: `SW_HIDE` / `SW_SHOWNA` / `SW_SHOWNOACTIVATE` on the HWND
+     (untested).
+   - Wails' X11 shortcut backend calls `XSetErrorHandler` process-wide;
+     20 chained shortcut translations (moves, resizes, minimise, forced
+     hide) showed no problem.
 4. **Settings**: language lists filled by `Languages` (formality disabled
    when `SupportsFormality` is false), Test button (`Usage`), glossaries
    (`Glossaries`, they need an explicit source language), installed
    Tesseract languages (`ocr.Languages`), shortcut editor. Save the window
    position and size.
+   - Save the size **without** the result panel (`App.panel` holds its
+     height while it is shown).
    - Restoring the position: `main.go` only restores it when X and Y are
      ≥ 0, but with several monitors a monitor left of or above the primary
      one has negative coordinates. Replace the `-1` sentinel with an
