@@ -1,32 +1,37 @@
 package ocr
 
-import "image"
+import (
+	"image"
+	"slices"
+)
 
 // despeckle removes from a black-on-white image the specks and bars that
 // are not text, so that they do not lower Tesseract's confidence in the
 // line next to them (in subtitles mode, bright background details such as
 // a white horizon line or a sunlit texture survive the mask).
 //
-// unit is the upscale factor applied before (one source pixel). Components
-// at least 4 units tall (letter bodies) are kept unless they are long thin
-// bars. Smaller ones are kept only when they look like i/ü dots, periods,
-// commas or hyphens: at least 2 units in each direction, solid (60 % of
+// unit is the upscale factor applied before (one source pixel). Letter
+// bodies (see bodyHeight) are kept unless they are long thin bars. Smaller
+// components are kept only when they look like i/ü dots, periods, commas,
+// quotes or dashes: at least 2 units in each direction, solid (60 % of
 // their box is ink), not much wider than tall, and next to a letter body
-// (within 5 units). Real noise is sparse or isolated.
+// (within half the text height, at least 5 units). Real noise is sparse or
+// isolated.
 func despeckle(g *image.Gray, unit int) {
 	if unit < 1 {
 		unit = 1
 	}
 	comps := components(g)
+	minBody := bodyHeight(comps, unit)
 	var bodies []component
 	for _, c := range comps {
-		if c.body(unit) {
+		if c.body(minBody) {
 			bodies = append(bodies, c)
 		}
 	}
 	w := g.Bounds().Dx()
 	for _, c := range comps {
-		if c.body(unit) || (c.mark(unit) && c.near(bodies, 5*unit)) {
+		if c.body(minBody) || (c.mark(unit) && c.near(bodies, max(5*unit, minBody))) {
 			continue
 		}
 		for _, p := range c.pixels {
@@ -35,23 +40,43 @@ func despeckle(g *image.Gray, unit int) {
 	}
 }
 
+// bodyHeight returns the height from which a component is a letter body:
+// 4 units, or half the text height when that is more (the median height
+// of the components at least 4 units tall), so that a short strip of
+// scenery next to the text (the gap between two subtitle boxes) is judged
+// as a mark, not as a letter.
+func bodyHeight(comps []component, unit int) int {
+	var hs []int
+	for _, c := range comps {
+		if c.box.Dy() >= 4*unit {
+			hs = append(hs, c.box.Dy())
+		}
+	}
+	if len(hs) == 0 {
+		return 4 * unit
+	}
+	slices.Sort(hs)
+	return max(4*unit, hs[len(hs)/2]/2)
+}
+
 // component is one 8-connected group of ink pixels.
 type component struct {
 	box    image.Rectangle
 	pixels []int // indexes y*width+x
 }
 
-// body: a letter body or a large mark, but not a long thin bar.
-func (c component) body(unit int) bool {
+// body: a letter body (at least minHeight tall), not a long thin bar.
+func (c component) body(minHeight int) bool {
 	cw, ch := c.box.Dx(), c.box.Dy()
-	return ch >= 4*unit && cw < 8*ch
+	return ch >= minHeight && cw < 8*ch
 }
 
-// mark: small and solid enough to be a dot, period, comma or hyphen.
+// mark: solid enough to be a dot, period, comma, quote or dash, and not
+// tiny. Only marks next to a letter body are kept.
 func (c component) mark(unit int) bool {
 	cw, ch := c.box.Dx(), c.box.Dy()
 	solid := len(c.pixels)*10 >= cw*ch*6
-	return ch < 4*unit && ch >= 2*unit && cw >= 2*unit && solid && cw < 6*ch
+	return ch >= 2*unit && cw >= 2*unit && solid && cw < 6*ch
 }
 
 // near reports whether c is within d pixels of one of the bodies.

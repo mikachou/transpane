@@ -60,13 +60,15 @@ func TestTesseractLang(t *testing.T) {
 	}
 }
 
-// lightTextOnDark draws a white bar (the "text") on a black image.
+// lightTextOnDark draws a white bar (the "text": a 20 × 6 px stroke, as
+// thick as subtitle strokes get at this size, and not a long thin line,
+// which despeckle drops) on a black image.
 func lightTextOnDark() *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, 100, 40))
 	for y := 0; y < 40; y++ {
 		for x := 0; x < 100; x++ {
 			c := color.RGBA{10, 10, 10, 255}
-			if y >= 15 && y < 25 && x >= 20 && x < 80 {
+			if y >= 17 && y < 23 && x >= 40 && x < 60 {
 				c = color.RGBA{250, 250, 250, 255}
 			}
 			img.Set(x, y, c)
@@ -91,12 +93,48 @@ func TestPreprocessMakesDarkTextOnLight(t *testing.T) {
 }
 
 func TestSubtitleMaskIgnoresColour(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 2, 1))
-	img.Set(0, 0, color.RGBA{255, 255, 255, 255}) // white subtitle
-	img.Set(1, 0, color.RGBA{255, 230, 0, 255})   // bright yellow sign
+	// Each pixel in a dark surround, as on a subtitle box.
+	img := image.NewRGBA(image.Rect(0, 0, 5, 3))
+	for i := range img.Pix {
+		img.Pix[i] = 20
+	}
+	img.Set(1, 1, color.RGBA{255, 255, 255, 255}) // white subtitle
+	img.Set(3, 1, color.RGBA{255, 230, 0, 255})   // bright yellow sign
 	g := subtitleMask(img)
-	if g.Pix[0] != 0 || g.Pix[1] != 255 {
-		t.Errorf("mask = %v, want [0 255]", g.Pix)
+	if w, y := g.GrayAt(1, 1).Y, g.GrayAt(3, 1).Y; w != 0 || y != 255 {
+		t.Errorf("mask: white %d, yellow %d, want 0 and 255", w, y)
+	}
+}
+
+// TestSubtitleMaskDropsBrightScenery: white strokes on a dark box stay; a
+// white area (a window, the sky) goes, including its border along the box,
+// which is dark on one side only.
+func TestSubtitleMaskDropsBrightScenery(t *testing.T) {
+	const w, h = 120, 60 // framedRadius(60) = 4
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	fill := func(x0, y0, x1, y1 int, c color.RGBA) {
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				img.Set(x, y, c)
+			}
+		}
+	}
+	white := color.RGBA{250, 250, 250, 255}
+	fill(0, 0, w, h, white)                            // bright scene
+	fill(60, 10, 110, 50, color.RGBA{10, 10, 10, 255}) // the subtitle box
+	fill(70, 20, 73, 40, white)                        // a vertical stroke, 3 px
+	fill(80, 28, 100, 31, white)                       // a horizontal stroke
+	g := subtitleMask(img)
+	ink := func(x, y int) bool { return g.GrayAt(x, y).Y < 128 }
+	for _, p := range [][2]int{{71, 30}, {90, 29}} {
+		if !ink(p[0], p[1]) {
+			t.Errorf("stroke pixel %v was dropped", p)
+		}
+	}
+	for _, p := range [][2]int{{20, 30}, {58, 30}, {59, 12}, {85, 5}, {85, 55}} {
+		if ink(p[0], p[1]) {
+			t.Errorf("scenery pixel %v was kept", p)
+		}
 	}
 }
 
