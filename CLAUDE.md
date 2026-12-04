@@ -169,6 +169,11 @@ wide, busy area (sky, car, grass), the text comes out clean.
    `ocr.Recognize` → `deepl.Translate` → result panel. Run it in a
    goroutine, with a "busy" state on the button and readable errors
    (missing key, Tesseract not found, DeepL quota…).
+   - **No text found** (OCR returns nothing, e.g. dark text in `subtitles`
+     mode, or no text at all): do not call DeepL; show a translated
+     message ("No text found in the area") that suggests another
+     preprocessing mode. Today the CLI only prints `deepl.ErrEmptyText`
+     ("nothing to translate").
    - Keep the capture **in memory**; do not write it to disk any more
      (everything the user translates would pile up in the cache). Saving
      the capture stays available as a debug option only (off by default).
