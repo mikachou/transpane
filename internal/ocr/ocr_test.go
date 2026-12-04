@@ -102,7 +102,9 @@ func TestSubtitleMaskIgnoresColour(t *testing.T) {
 
 // TestRecognizeSubtitle runs the real Tesseract on subtitle images: a
 // synthetic one (white text on dark boxes over a busy background: sky,
-// horizon line, grass) and a real YouTube capture. It checks keywords of
+// horizon line, grass) and a video-like frame (YouTube-style subtitles over
+// a bright window, a horizon line and sunlit texture, JPEG artefacts; made
+// by testdata/make_video_subtitle.py). It checks keywords of
 // every line rather than the exact text, which varies a little between
 // Tesseract versions.
 func TestRecognizeSubtitle(t *testing.T) {
@@ -121,7 +123,7 @@ func TestRecognizeSubtitle(t *testing.T) {
 		keywords []string // at least one per subtitle line
 	}{
 		{"subtitle_de.png", []string{"Komet", "langsam", "Himmel", "Niemand", "woher", "kommt"}},
-		{"subtitle_youtube_de.png", []string{"genau", "Gravitation", "voraussagt"}},
+		{"subtitle_video_de.png", []string{"Die", "Sonde", "Jahren", "winzige", "Schwankungen", "Magnetfeld", "Erde"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
