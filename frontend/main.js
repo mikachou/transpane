@@ -65,6 +65,17 @@ function showStatus(message, { error = false, details = "", timeout = 6000 } = {
   if (timeout) statusTimer = setTimeout(() => (box.hidden = true), timeout);
 }
 
+// Shows a rejected Go call: a uiError carries a code in err.cause, turned
+// into the "error.<code>" message; anything else gets fallbackKey.
+function showError(err, fallbackKey) {
+  const code = err?.cause?.code;
+  const key = code && ui.messages[`error.${code}`] !== undefined ? `error.${code}` : fallbackKey;
+  const details = err?.cause?.details ?? err?.message ?? String(err);
+  showStatus(t(key), { error: true, details, timeout: 0 });
+}
+
+const formatInt = (n) => new Intl.NumberFormat(ui.lang).format(n);
+
 function hideOverlays() {
   clearTimeout(statusTimer);
   $("status").hidden = true;
@@ -81,12 +92,19 @@ async function translate() {
   hideOverlays();
   await nextFrame();
   await nextFrame();
+  // The area's rectangle and the viewport size, both in CSS pixels: Go maps
+  // one onto the other with the window's physical bounds (HiDPI, zoom).
   const r = $("area").getBoundingClientRect();
   try {
-    const path = await Call.ByName("main.App.Capture", r.x, r.y, r.width, r.height);
-    showStatus(t("capture.saved", { path }), { timeout: 10000 });
+    const res = await Call.ByName("main.App.Capture",
+      r.x, r.y, r.width, r.height, window.innerWidth, window.innerHeight);
+    showStatus(t("capture.saved", {
+      width: formatInt(res.width),
+      height: formatInt(res.height),
+      path: res.path,
+    }), { timeout: 10000 });
   } catch (err) {
-    showStatus(t("error.capture_failed"), { error: true, details: err?.message ?? String(err), timeout: 0 });
+    showError(err, "error.capture_failed");
   } finally {
     btn.removeAttribute("aria-busy");
   }
@@ -101,7 +119,7 @@ async function changeLanguage(setting) {
   try {
     applyUI(await Call.ByName("main.App.SetLanguage", setting));
   } catch (err) {
-    showStatus(t("error.config_save"), { error: true, details: err?.message ?? String(err), timeout: 0 });
+    showError(err, "error.config_save");
     applyUI(await Call.ByName("main.App.UI"));
   }
 }

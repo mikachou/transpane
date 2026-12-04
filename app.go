@@ -1,9 +1,8 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"image"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -77,36 +76,61 @@ func (a *App) SetLanguage(setting string) (UIState, error) {
 	return a.state(), nil
 }
 
+// hider adapts the Wails window to capture.Window. Show puts the window
+// back where it was, in case the window manager places it anew.
+type hider struct {
+	w    *application.WebviewWindow
+	x, y int
+}
+
+func (h *hider) Hide() {
+	h.x, h.y = h.w.Position()
+	h.w.Hide()
+}
+
+func (h *hider) Show() {
+	h.w.Show()
+	if x, y := h.w.Position(); x != h.x || y != h.y {
+		h.w.SetPosition(h.x, h.y)
+	}
+}
+
+// CaptureResult describes a saved capture.
+type CaptureResult struct {
+	Path   string `json:"path"`
+	Width  int    `json:"width"`  // physical pixels
+	Height int    `json:"height"` // physical pixels
+}
+
 // Capture grabs the area at (x, y, w, h), in CSS pixels relative to the
-// window, and saves it as a PNG. It returns the file path.
-func (a *App) Capture(x, y, w, h float64) (string, error) {
+// viewport, whose size is (viewW, viewH) CSS pixels, and saves it as a PNG.
+// The window may be hidden for a moment if it would show up in the capture
+// (Window.HideOnCapture).
+func (a *App) Capture(x, y, w, h, viewW, viewH float64) (CaptureResult, error) {
 	if a.window == nil {
-		return "", fmt.Errorf("no window")
+		return CaptureResult{}, captureError(errors.New("no window"))
 	}
-	// The window is frameless: its bounds are those of the web view.
-	b := a.window.Bounds()
-	dip := application.Rect{
-		X:      b.X + int(math.Round(x)),
-		Y:      b.Y + int(math.Round(y)),
-		Width:  int(math.Round(w)),
-		Height: int(math.Round(h)),
-	}
-	phys := dip
-	if a.app.Screen != nil {
-		phys = a.app.Screen.DipToPhysicalRect(dip)
-	}
-	img, err := capture.Rect(image.Rect(phys.X, phys.Y, phys.X+phys.Width, phys.Y+phys.Height))
+	a.mu.Lock()
+	hide := capture.HideMode(a.cfg.Window.HideOnCapture)
+	a.mu.Unlock()
+
+	vp := capture.Viewport{CSSWidth: viewW, CSSHeight: viewH, Window: physicalBounds(a.window)}
+	r, err := vp.ToPhysical(capture.Area{X: x, Y: y, Width: w, Height: h})
 	if err != nil {
-		return "", err
+		return CaptureResult{}, captureError(err)
+	}
+	img, err := capture.Grab(r, capture.Options{Hide: hide, Window: &hider{w: a.window}})
+	if err != nil {
+		return CaptureResult{}, captureError(err)
 	}
 	dir, err := os.UserCacheDir()
 	if err != nil {
-		return "", err
+		return CaptureResult{}, captureError(err)
 	}
 	path := filepath.Join(dir, config.AppName, "captures",
 		"capture-"+time.Now().Format("20060102-150405")+".png")
 	if err := capture.SavePNG(img, path); err != nil {
-		return "", err
+		return CaptureResult{}, captureError(err)
 	}
-	return path, nil
+	return CaptureResult{Path: path, Width: img.Rect.Dx(), Height: img.Rect.Dy()}, nil
 }

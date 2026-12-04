@@ -53,6 +53,10 @@ type Window struct {
 	Width       int  `json:"width"`
 	Height      int  `json:"height"`
 	AlwaysOnTop bool `json:"always_on_top"`
+	// HideOnCapture says when the window is hidden (~80 ms) while the area
+	// is captured: auto (no compositor, or the window shows up in the
+	// capture) | always | never.
+	HideOnCapture string `json:"hide_on_capture"`
 }
 
 type Display struct {
@@ -70,7 +74,7 @@ func Default() Config {
 	return Config{
 		DeepL:   DeepL{Server: "auto", SourceLang: "auto", TargetLang: "FR", Formality: "default"},
 		OCR:     OCR{FallbackLang: "eng+deu+fra", Mode: "subtitles", PSM: 6},
-		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true},
+		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true, HideOnCapture: "auto"},
 		Display: Display{Language: "auto", Result: "panel", TrayIcon: true, Hotkey: "Ctrl+Shift+T"},
 	}
 }

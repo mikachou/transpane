@@ -14,8 +14,10 @@
   "settings.ui_language_auto": "System ({lang})",
   "settings.close": "Einstellungen schließen",
   "capture.busy": "Erfassung läuft…",
-  "capture.saved": "Aufnahme gespeichert: {path}",
+  "capture.saved": "Aufnahme gespeichert ({width} × {height} px): {path}",
   "error.capture_failed": "Die Aufnahme ist fehlgeschlagen.",
+  "error.capture_offscreen": "Der Bereich liegt außerhalb der Bildschirme.",
+  "error.capture_empty": "Der Bereich ist zu klein für eine Aufnahme.",
   "error.config_save": "Die Einstellungen konnten nicht gespeichert werden.",
   "error.details": "Details: {details}"
 }

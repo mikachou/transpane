@@ -14,8 +14,10 @@
   "settings.ui_language_auto": "Système ({lang})",
   "settings.close": "Fermer les réglages",
   "capture.busy": "Capture…",
-  "capture.saved": "Capture enregistrée : {path}",
+  "capture.saved": "Capture enregistrée ({width} × {height} px) : {path}",
   "error.capture_failed": "La capture a échoué.",
+  "error.capture_offscreen": "La zone est en dehors des écrans.",
+  "error.capture_empty": "La zone est trop petite pour être capturée.",
   "error.config_save": "Impossible d'enregistrer les réglages.",
   "error.details": "Détails : {details}"
 }

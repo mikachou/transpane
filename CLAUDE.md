@@ -121,8 +121,8 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/config` | `Load`/`Save`/`Default`/`Path` | tested |
 | `cmd/transpane-cli` | dev tool: OCR (+ translation) of an image file, no GUI | — |
 | `internal/i18n` + `locales/` | `Load`/`Default`, `Messages` (English fills the gaps), `T`, `Format`, `Resolve` (`auto` → `DetectOS`: env on Linux, UI language on Windows) | tested, including key/placeholder parity of the locale files |
-| `internal/capture` | minimal: `Rect` (kbinani/screenshot, physical pixels), `SavePNG`; HiDPI/multi-monitor work is step 2 | tested (no screen needed) |
-| `main.go`, `app.go`, `frontend/` | GUI prototype (step 1): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover | works on the author's Xfce (X11, 3 monitors, scale 1); Windows untested |
+| `internal/capture` | `Viewport.ToPhysical` (CSS px → physical screen px, edges rounded inwards), `Grab` (clips to the monitors, hides the window ~80 ms when needed: `window.hide_on_capture` = auto / always / never), `Rect`, `SavePNG`; screen layout from Xinerama + `_NET_WM_CM_Sn` compositor check on X11 | tested with fakes (no screen needed) |
+| `main.go`, `app.go`, `frontend/` | GUI prototype (steps 1–2): frameless transparent window, title bar, Translate = capture the interior to `~/.cache/transpane/captures/*.png`, UI-language popover; Go errors reach the page as codes (`errors.go`, `err.cause.code` → `error.<code>`) | works on the author's Xfce (X11, 3 monitors, scale 1; scale 2 untested); Windows untested |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). Even with a
@@ -144,6 +144,16 @@ wide, busy area (sky, car, grass), the text comes out clean.
    - Capture the interior only: no title bar, no borders.
    - If the window itself shows up in the capture (depends on the
      compositor), hide it for ~80 ms while capturing.
+   **Done**: tested by the author on Xfce (3 monitors, another monitor as
+   primary, compositor off); a GDK scale of 2 is still untested. How it
+   works:
+   the page sends the area's rectangle and the viewport size in CSS px;
+   Go maps one onto the window's physical bounds (`window_windows.go`:
+   `PhysicalBounds`; `window_other.go`: GTK bounds × GDK scale, since Wails'
+   `PhysicalBounds` is unscaled on Linux). Pitfall: on X11
+   kbinani/screenshot measures from the first Xinerama screen (the
+   primary monitor), not from the root window — `Layout.Origin` corrects
+   it.
    - The author has **3 monitors**: test with the window on each of them
      and straddling two.
    - Also fix these review notes from step 1:

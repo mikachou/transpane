@@ -14,8 +14,10 @@
   "settings.ui_language_auto": "System ({lang})",
   "settings.close": "Close the settings",
   "capture.busy": "Capturing…",
-  "capture.saved": "Capture saved: {path}",
+  "capture.saved": "Capture saved ({width} × {height} px): {path}",
   "error.capture_failed": "The capture failed.",
+  "error.capture_offscreen": "The area is outside the screens.",
+  "error.capture_empty": "The area is too small to capture.",
   "error.config_save": "The settings could not be saved.",
   "error.details": "Details: {details}"
 }
