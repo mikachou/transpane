@@ -30,6 +30,10 @@ type Options struct {
 // ErrTesseractNotFound is returned when no tesseract executable is found.
 var ErrTesseractNotFound = errors.New("tesseract not found: install it or set its path in the settings")
 
+// ErrLanguageMissing is returned when a language pack asked for is not
+// installed.
+var ErrLanguageMissing = errors.New("tesseract language pack not installed")
+
 // FindTesseract looks for the tesseract executable in PATH, then in the
 // default Windows install folders.
 func FindTesseract() (string, error) {
@@ -106,13 +110,21 @@ func Run(ctx context.Context, img image.Image, o Options) ([]Word, error) {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return nil, fmt.Errorf("tesseract failed: %s", msg)
+		return nil, tesseractError(stderr.String(), err)
 	}
 	return parseTSV(stdout.String()), nil
+}
+
+// tesseractError describes a failed tesseract run from its stderr.
+func tesseractError(stderr string, err error) error {
+	msg := strings.TrimSpace(stderr)
+	if msg == "" {
+		msg = err.Error()
+	}
+	if strings.Contains(msg, "Failed loading language") {
+		return fmt.Errorf("%w: %s", ErrLanguageMissing, msg)
+	}
+	return fmt.Errorf("tesseract failed: %s", msg)
 }
 
 // parseTSV reads Tesseract's TSV output and keeps the word rows (level 5).

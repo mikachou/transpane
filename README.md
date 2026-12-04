@@ -3,9 +3,11 @@
 A transparent, always-on-top window that you place over any text on screen
 (subtitles, images, apps) to translate it with DeepL in one click.
 
-**Status: work in progress.** The OCR and DeepL building blocks are ready;
-the GUI (Wails v3) is a window prototype: the Translate button only saves
-a capture of the area for now.
+**Status: work in progress.** Translate (button or Super+Shift+T, which works
+while another window has the focus) captures the area, reads its text with
+Tesseract and shows DeepL's translation under the window. The settings
+window is not there yet: the DeepL key goes in the config file
+(`"deepl": {"api_key": "…"}`).
 
 ## Requirements
 
@@ -24,7 +26,7 @@ transpane has its own settings file, separate from deepl-cli's:
 - Linux: `~/.config/transpane/config.json`
 - Windows: `%AppData%\transpane\config.json`
 
-## Build and run the GUI prototype
+## Build and run the GUI
 
 Linux needs Go with cgo, GTK 3 and WebKitGTK 4.1 (`webkit2gtk-4.1` on
 Arch/Manjaro, `libgtk-3-dev libwebkit2gtk-4.1-dev` on Debian/Ubuntu), and a
@@ -43,8 +45,10 @@ Wails builds for GTK4, where the window interior is not transparent (the
 program then prints a warning). With plain `go` commands, add the tag
 yourself: `go run -tags gtk3 .`.
 
-Captures are saved to `~/.cache/transpane/captures/`
-(`%LocalAppData%\transpane\captures\` on Windows).
+Captures stay in memory. To keep them for debugging, set
+`"debug": {"save_captures": true}` in the config: they are then saved to
+`~/.cache/transpane/captures/` (`%LocalAppData%\transpane\captures\` on
+Windows).
 
 On Windows: `go run .` (WebView2 is part of Windows 10/11), or `make` if
 GNU make is installed.

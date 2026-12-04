@@ -30,11 +30,13 @@ func Preprocess(src image.Image, mode Mode) *image.Gray {
 		g = toGray(src)
 	}
 
-	g = upscale(g, scaleFor(g.Bounds().Dy()))
+	scale := scaleFor(g.Bounds().Dy())
+	g = upscale(g, scale)
 
 	switch mode {
 	case ModeSubtitles:
 		threshold(g, 128)
+		despeckle(g, scale)
 	case ModeAuto:
 		threshold(g, otsu(g))
 		if darkMajority(g) {
@@ -70,23 +72,35 @@ func toGray(src image.Image) *image.Gray {
 	return g
 }
 
-// subtitleMask maps "white-ish" pixels (bright and unsaturated) to black and
+// subtitleMask maps "white-ish" pixels (bright and unsaturated) that have
+// something dark close by on both sides (see framed) to black, and
 // everything else to white, with a soft ramp to keep glyph edges smooth.
 func subtitleMask(src image.Image) *image.Gray {
 	b := src.Bounds()
-	g := image.NewGray(image.Rect(0, 0, b.Dx(), b.Dy()))
-	for y := 0; y < b.Dy(); y++ {
-		for x := 0; x < b.Dx(); x++ {
+	w, h := b.Dx(), b.Dy()
+	g := image.NewGray(image.Rect(0, 0, w, h))
+	dark := make([]bool, w*h)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			r16, g16, b16, _ := src.At(b.Min.X+x, b.Min.Y+y).RGBA()
 			r, gg, bb := int(r16>>8), int(g16>>8), int(b16>>8)
 			hi, lo := max(r, gg, bb), min(r, gg, bb)
 			luma := (299*r + 587*gg + 114*bb) / 1000
+			dark[y*w+x] = luma < darkLuma
 			// textness in [0,255]: 255 = certainly subtitle text.
 			t := clamp((luma-185)*255/50, 0, 255) // 185 → 0, 235 → 255
 			if chroma := hi - lo; chroma > 40 {
 				t = t * clamp(255-(chroma-40)*255/50, 0, 255) / 255 // fade out coloured pixels
 			}
 			g.Pix[y*g.Stride+x] = uint8(255 - t)
+		}
+	}
+	keep := framed(dark, w, h, framedRadius(h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if !keep[y*w+x] {
+				g.Pix[y*g.Stride+x] = 255
+			}
 		}
 	}
 	return g

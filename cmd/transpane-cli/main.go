@@ -22,6 +22,7 @@ import (
 	"github.com/mikachou/transpane/internal/config"
 	"github.com/mikachou/transpane/internal/deepl"
 	"github.com/mikachou/transpane/internal/ocr"
+	"github.com/mikachou/transpane/internal/pipeline"
 )
 
 func main() {
@@ -60,14 +61,7 @@ func run(imgPath, crop, lang, mode string, psm int, savePre string, doTranslate 
 		}
 	}
 
-	o := ocr.Options{TesseractPath: cfg.OCR.TesseractPath, Lang: cfg.OCR.Lang, PSM: cfg.OCR.PSM, Mode: ocr.Mode(cfg.OCR.Mode)}
-	if o.Lang == "" {
-		if l, ok := ocr.TesseractLang(cfg.DeepL.SourceLang); ok {
-			o.Lang = l
-		} else {
-			o.Lang = cfg.OCR.FallbackLang
-		}
-	}
+	o := pipeline.OCROptions(cfg.OCR, cfg.DeepL.SourceLang)
 	if lang != "" {
 		o.Lang = lang
 	}
@@ -95,6 +89,10 @@ func run(imgPath, crop, lang, mode string, psm int, savePre string, doTranslate 
 	text := ocr.CleanText(ocr.FilterWords(words, ocr.DefaultMinWordConf, ocr.DefaultMinLineConf))
 	fmt.Printf("OCR (%s, mode=%s, %v):\n%s\n", o.Lang, o.Mode, time.Since(start).Round(time.Millisecond), text)
 
+	if strings.TrimSpace(text) == "" {
+		fmt.Println("no text found in the area: try another -mode (dark or coloured text is lost in subtitles mode)")
+		return nil
+	}
 	if !doTranslate {
 		return nil
 	}
@@ -103,10 +101,9 @@ func run(imgPath, crop, lang, mode string, psm int, savePre string, doTranslate 
 	}
 	start = time.Now()
 	c := deepl.New(cfg.DeepL.APIKey, deepl.Server(cfg.DeepL.Server))
-	res, err := c.Translate(ctx, text, deepl.Options{
-		SourceLang: cfg.DeepL.SourceLang, TargetLang: target,
-		Formality: cfg.DeepL.Formality, GlossaryID: cfg.DeepL.GlossaryID,
-	})
+	opts := pipeline.TranslateOptions(cfg.DeepL)
+	opts.TargetLang = target
+	res, err := c.Translate(ctx, text, opts)
 	if err != nil {
 		if errors.Is(err, deepl.ErrNoAPIKey) {
 			p, _ := config.Path()

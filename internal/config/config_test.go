@@ -49,6 +49,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	cfg.DeepL.APIKey = "secret:fx"
 	cfg.DeepL.TargetLang = "EN-GB"
 	cfg.Window.X, cfg.Window.Y = 315, 656
+	cfg.Debug.SaveCaptures = true
 	if err := Save(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,27 @@ func TestLoadKeepsDefaultsForMissingKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DeepL.APIKey != "k" || cfg.DeepL.TargetLang != "FR" || cfg.OCR.Mode != "subtitles" {
+	if cfg.DeepL.APIKey != "k" || cfg.DeepL.TargetLang != "FR" || cfg.OCR.Mode != "subtitles" || cfg.Debug.SaveCaptures {
 		t.Errorf("got %+v", cfg)
+	}
+}
+
+func TestLoadUpgradesOldDefaultHotkey(t *testing.T) {
+	dir := useTempConfigDir(t)
+	p := filepath.Join(dir, "transpane", "config.json")
+	os.MkdirAll(filepath.Dir(p), 0o700)
+	for in, want := range map[string]string{
+		"Ctrl+Shift+T": DefaultHotkey,
+		"Ctrl+Alt+Y":   "Ctrl+Alt+Y",
+		"":             "",
+	} {
+		os.WriteFile(p, []byte(`{"display":{"hotkey":"`+in+`"}}`), 0o600)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Display.Hotkey != want {
+			t.Errorf("hotkey %q → %q, want %q", in, cfg.Display.Hotkey, want)
+		}
 	}
 }

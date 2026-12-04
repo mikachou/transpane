@@ -26,6 +26,7 @@ type Config struct {
 	OCR     OCR     `json:"ocr"`
 	Window  Window  `json:"window"`
 	Display Display `json:"display"`
+	Debug   Debug   `json:"debug"`
 }
 
 type DeepL struct {
@@ -69,13 +70,32 @@ type Display struct {
 	Hotkey          string `json:"hotkey"`
 }
 
+// Debug holds developer options, all off by default.
+type Debug struct {
+	// SaveCaptures writes every capture as a PNG to the cache folder
+	// (UserCacheDir/transpane/captures). Off by default: what the user
+	// translates must not pile up on disk.
+	SaveCaptures bool `json:"save_captures"`
+	// LogHotkey logs every press of the shortcut's keys (keycode, modifier
+	// state, layout group, taken or passed on).
+	LogHotkey bool `json:"log_hotkey"`
+}
+
+// DefaultHotkey is the Translate shortcut on first launch. Super+Shift is
+// left alone by browsers and terminals (Ctrl+Shift+T reopens a tab).
+const DefaultHotkey = "Super+Shift+T"
+
+// oldDefaultHotkey was the default until step 3. There is no shortcut
+// editor yet, so a config holding it was never chosen: Load upgrades it.
+const oldDefaultHotkey = "Ctrl+Shift+T"
+
 // Default returns the settings used on first launch.
 func Default() Config {
 	return Config{
 		DeepL:   DeepL{Server: "auto", SourceLang: "auto", TargetLang: "FR", Formality: "default"},
 		OCR:     OCR{FallbackLang: "eng+deu+fra", Mode: "subtitles", PSM: 6},
 		Window:  Window{X: -1, Y: -1, Width: 760, Height: 170, AlwaysOnTop: true, HideOnCapture: "auto"},
-		Display: Display{Language: "auto", Result: "panel", TrayIcon: true, Hotkey: "Ctrl+Shift+T"},
+		Display: Display{Language: "auto", Result: "panel", TrayIcon: true, Hotkey: DefaultHotkey},
 	}
 }
 
@@ -105,6 +125,9 @@ func Load() (Config, error) {
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Default(), fmt.Errorf("invalid config file %s: %w", p, err)
+	}
+	if cfg.Display.Hotkey == oldDefaultHotkey {
+		cfg.Display.Hotkey = DefaultHotkey
 	}
 	return cfg, nil
 }

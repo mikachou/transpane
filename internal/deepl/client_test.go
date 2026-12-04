@@ -108,6 +108,16 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+func TestNetworkError(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close() // nothing listens any more
+	c := New("test-key:fx", ServerAuto)
+	c.BaseURL = srv.URL + "/v2"
+	if _, err := c.Usage(context.Background()); !errors.Is(err, ErrNetwork) {
+		t.Errorf("err = %v, want ErrNetwork", err)
+	}
+}
+
 func TestLanguagesUsageGlossaries(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

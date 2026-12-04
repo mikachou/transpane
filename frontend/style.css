@@ -27,9 +27,17 @@ html, body {
   user-select: none;
 }
 
+/* The bordered frame, plus the result panel below it (or above it, with
+   .result-above) when a translation is shown. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
 #frame {
   position: relative;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border: var(--border) solid var(--accent);
@@ -152,4 +160,55 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 5px;
   padding: 4px 6px;
+}
+
+.field + .field { margin-top: 10px; }
+
+.result {
+  flex: none;
+  margin-top: 4px;
+  padding: 6px 8px 10px 12px;
+  border: 1px solid rgba(91, 157, 255, 0.4);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.result-above .result { order: -1; margin: 0 0 4px; }
+/* Laid out off-screen to measure its height before Go makes room. */
+.result.measuring { position: absolute; left: 0; right: 0; visibility: hidden; }
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.result-head .langs {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.result-head .timings { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.result-body {
+  max-height: var(--result-max, 320px);
+  overflow-y: auto;
+  padding-right: 4px;
+  user-select: text;
+}
+.result .source {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.result .translation {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--bar-fg);
 }

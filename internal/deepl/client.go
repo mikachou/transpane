@@ -41,6 +41,7 @@ var (
 	ErrQuotaExceeded = errors.New("quota exceeded, the character limit has been reached")
 	ErrTooMany       = errors.New("too many requests, please wait and try again")
 	ErrEmptyText     = errors.New("nothing to translate")
+	ErrNetwork       = errors.New("could not reach DeepL")
 )
 
 // Client talks to the DeepL API. The zero value is not usable: use New.
@@ -247,7 +248,7 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body io.Reader
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("could not reach DeepL: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrNetwork, err)
 	}
 	defer resp.Body.Close()
 
