@@ -155,9 +155,9 @@ wide, busy area (sky, car, grass), the text comes out clean.
      - Add a `Makefile` (or Taskfile) with `run`, `build`, `test`, `vet`
        targets that pass `-tags gtk3` on Linux, so the tag cannot be
        forgotten; document it in the README.
-   **Done**: tested by the author on Xfce (each of the 3 monitors, another
-   monitor as primary, compositor off); not tested yet: a GDK scale of 2,
-   the window straddling two monitors. How it works: the page sends the
+   **Done**: tested by the author on Xfce (each of the 3 monitors, the
+   window straddling two monitors, another monitor as primary, compositor
+   off); not tested yet: a GDK scale of 2. How it works: the page sends the
    area's rectangle and the viewport size in CSS px; Go maps one onto the
    window's physical bounds (`window_windows.go`: `PhysicalBounds`;
    `window_other.go`: GTK bounds × GDK scale, since Wails'
