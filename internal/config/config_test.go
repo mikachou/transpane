@@ -84,22 +84,47 @@ func TestLoadKeepsDefaultsForMissingKeys(t *testing.T) {
 	}
 }
 
-func TestLoadUpgradesOldDefaultHotkey(t *testing.T) {
+// The shortcut is the user's choice: Load keeps it as written, including
+// Ctrl+Shift+T (the default until step 3) and "" (no shortcut).
+func TestLoadKeepsHotkey(t *testing.T) {
 	dir := useTempConfigDir(t)
 	p := filepath.Join(dir, "transpane", "config.json")
 	os.MkdirAll(filepath.Dir(p), 0o700)
-	for in, want := range map[string]string{
-		"Ctrl+Shift+T": DefaultHotkey,
-		"Ctrl+Alt+Y":   "Ctrl+Alt+Y",
-		"":             "",
-	} {
+	for _, in := range []string{"Ctrl+Shift+T", "Ctrl+Alt+Y", ""} {
 		os.WriteFile(p, []byte(`{"display":{"hotkey":"`+in+`"}}`), 0o600)
 		cfg, err := Load()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Display.Hotkey != want {
-			t.Errorf("hotkey %q → %q, want %q", in, cfg.Display.Hotkey, want)
+		if cfg.Display.Hotkey != in {
+			t.Errorf("hotkey %q → %q", in, cfg.Display.Hotkey)
 		}
+	}
+}
+
+// A config from before position_saved (x and y at -1) starts centred, and a
+// saved negative position (monitor left of the primary one) is kept.
+func TestWindowPosition(t *testing.T) {
+	dir := useTempConfigDir(t)
+	p := filepath.Join(dir, "transpane", "config.json")
+	os.MkdirAll(filepath.Dir(p), 0o700)
+	os.WriteFile(p, []byte(`{"window":{"x":-1,"y":-1,"width":800}}`), 0o600)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Window.PositionSaved || cfg.Window.Width != 800 || cfg.Window.Height != Default().Window.Height {
+		t.Errorf("old config: got %+v", cfg.Window)
+	}
+	cfg.Window.X, cfg.Window.Y, cfg.Window.PositionSaved = -1920, -40, true
+	if err := Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Window != cfg.Window {
+		t.Errorf("round trip: got %+v, want %+v", got.Window, cfg.Window)
 	}
 }

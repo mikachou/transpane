@@ -91,6 +91,23 @@ func TestTranslateErrorCodes(t *testing.T) {
 	}
 }
 
+func TestWithCodeFallback(t *testing.T) {
+	tests := []struct {
+		err  error
+		code string
+	}{
+		{deepl.ErrAuth, "deepl_auth"},
+		{fmt.Errorf("%w: dial tcp", deepl.ErrNetwork), "deepl_network"},
+		{errors.New("DeepL error 500"), "deepl_lists_failed"},
+		{errors.New("tesseract --list-langs failed: exit 1"), "deepl_lists_failed"},
+	}
+	for _, tt := range tests {
+		if code, _ := causeOf(t, withCode(tt.err, "deepl_lists_failed")); code != tt.code {
+			t.Errorf("%v: code %q, want %q", tt.err, code, tt.code)
+		}
+	}
+}
+
 func TestHotkeyStatus(t *testing.T) {
 	if st := hotkeyStatus(nil); !st.OK || st.Code != "" {
 		t.Errorf("nil: %+v", st)

@@ -1,81 +1,30 @@
-// transpane front end: no framework, no bundler. Every visible string comes
-// from the Go-side locale files (main.App.UI); nothing is hard-coded here.
+// transpane front end, main window: no framework, no bundler. Every visible
+// string comes from the Go-side locale files (main.App.UI); nothing is
+// hard-coded here.
 import { Application, Call, Clipboard, Events, Window } from "/wails/runtime.js";
+import { $, applyI18n, bcp47, describeError, errorArgs, formatInt, languageName, setUI, t } from "./common.js";
 
-const $ = (id) => document.getElementById(id);
-
-let ui = null; // UIState from Go
 let statusTimer = 0;
 let busy = false;
 let lastResult = null; // TranslateResult shown in the panel
+let ui = null; // UIState from Go (also kept in common.js)
 
 // Gap between the frame and the result panel, in CSS px (see style.css).
 const PANEL_GAP = 4;
 
-const t = (key, args) => format(ui?.messages[key] ?? key, args);
-
-function format(msg, args = {}) {
-  return msg.replace(/\{([A-Za-z0-9_]+)\}/g, (m, name) => (name in args ? String(args[name]) : m));
-}
-
-// DeepL code → BCP 47 tag: "EN-GB" → "en-GB", "ZH-HANS" → "zh-Hans".
-function bcp47(code) {
-  const [lang, ...rest] = code.split("-");
-  return [lang.toLowerCase(), ...rest.map((p) =>
-    p.length === 4 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p.toUpperCase())].join("-");
-}
-
-// Language name in the UI language, capitalised ("français" → "Français").
-function languageName(code, inLang = ui.lang) {
-  try {
-    const name = new Intl.DisplayNames([inLang], { type: "language" }).of(bcp47(code)) ?? code;
-    return name.charAt(0).toLocaleUpperCase(inLang) + name.slice(1);
-  } catch {
-    return code;
-  }
-}
-
-const formatInt = (n) => new Intl.NumberFormat(ui.lang).format(n);
-
-function applyUI(state) {
-  ui = state;
-  document.documentElement.lang = ui.lang;
+// Renders the page for a UIState: at startup, and whenever a setting
+// changes (the transpane:ui event, sent to every window).
+async function applyUI(state) {
+  ui = setUI(state);
+  applyI18n();
   document.title = t("app.title");
-  for (const el of document.querySelectorAll("[data-i18n]")) {
-    el.textContent = t(el.dataset.i18n);
-  }
-  for (const el of document.querySelectorAll("[data-i18n-title]")) {
-    const text = t(el.dataset.i18nTitle);
-    el.title = text;
-    el.setAttribute("aria-label", text);
-  }
-  for (const el of document.querySelectorAll("[data-i18n-label]")) {
-    el.setAttribute("aria-label", t(el.dataset.i18nLabel));
-  }
   const source = ui.sourceLang === "auto" ? t("lang.auto") : ui.sourceLang.toUpperCase();
   $("chip").textContent = t("titlebar.lang_chip", { source, target: ui.targetLang.toUpperCase() });
-  renderLanguageSelect();
-  renderOCRSelect();
-  if (lastResult) renderResult(lastResult);
-}
-
-function renderLanguageSelect() {
-  const select = $("ui-language");
-  select.replaceChildren();
-  select.add(new Option(t("settings.ui_language_auto", { lang: languageName(ui.osLang) }), "auto"));
-  for (const code of ui.supported) {
-    select.add(new Option(languageName(code), code));
+  if (lastResult) {
+    renderResult(lastResult);
+    // The panel's text changed language: fit the window to its new height.
+    if (!$("result").hidden) await showResult(lastResult);
   }
-  select.value = ui.setting;
-}
-
-function renderOCRSelect() {
-  const select = $("ocr-mode");
-  select.replaceChildren();
-  for (const mode of ui.ocrModes) {
-    select.add(new Option(t(`ocr.mode.${mode}`), mode));
-  }
-  select.value = ui.ocrMode;
 }
 
 function showStatus(message, { error = false, details = "", timeout = 6000 } = {}) {
@@ -89,24 +38,15 @@ function showStatus(message, { error = false, details = "", timeout = 6000 } = {
   if (timeout) statusTimer = setTimeout(() => (box.hidden = true), timeout);
 }
 
-// Placeholders the error messages may use.
-const errorArgs = () => ({
-  hotkey: ui.hotkey,
-  mode: t(`ocr.mode.${ui.ocrMode}`),
-});
-
-// Shows a rejected Go call: a uiError carries a code in err.cause, turned
-// into the "error.<code>" message; anything else gets fallbackKey.
+// Shows a rejected Go call as a translated message (see describeError).
 function showError(err, fallbackKey) {
-  const code = err?.cause?.code;
-  const key = code && ui.messages[`error.${code}`] !== undefined ? `error.${code}` : fallbackKey;
-  const details = err?.cause?.details ?? err?.message ?? String(err);
+  const { message, details, code } = describeError(err, fallbackKey);
   if (code === "no_text") {
     // Not a failure: a hint, without the Go text.
-    showStatus(t(key, errorArgs()), { timeout: 12000 });
+    showStatus(message, { timeout: 12000 });
     return;
   }
-  showStatus(t(key, errorArgs()), { error: true, details, timeout: 0 });
+  showStatus(message, { error: true, details, timeout: 0 });
 }
 
 // The global shortcut could not be bound (taken by another app…).
@@ -119,7 +59,6 @@ function showHotkeyStatus() {
 function hideOverlays() {
   clearTimeout(statusTimer);
   $("status").hidden = true;
-  $("settings").hidden = true;
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -212,20 +151,10 @@ async function copyResult() {
   }
 }
 
-function toggleSettings(open = $("settings").hidden) {
-  $("settings").hidden = !open;
-  if (open) $("ui-language").focus();
-}
-
-async function changeSetting(method, value) {
-  try {
-    applyUI(await Call.ByName(method, value));
-  } catch (err) {
-    showError(err, "error.config_save");
-    applyUI(await Call.ByName("main.App.UI"));
-  }
-  // The panel's text changed language: fit the window to its new height.
-  if (lastResult && !$("result").hidden) await showResult(lastResult);
+// The settings live in their own window (Go creates it, or brings it
+// back to the front).
+function openSettings() {
+  Call.ByName("main.App.OpenSettings").catch((err) => showError(err, "error.settings_open"));
 }
 
 // Whether a keydown is the Translate shortcut ("Ctrl+Shift+T"): used when
@@ -251,11 +180,8 @@ function matchesHotkey(e, accel) {
 }
 
 $("btn-translate").addEventListener("click", translate);
-$("btn-settings").addEventListener("click", () => toggleSettings());
-$("chip").addEventListener("click", () => toggleSettings());
-$("settings-close").addEventListener("click", () => toggleSettings(false));
-$("ui-language").addEventListener("change", (e) => changeSetting("main.App.SetLanguage", e.target.value));
-$("ocr-mode").addEventListener("change", (e) => changeSetting("main.App.SetOCRMode", e.target.value));
+$("btn-settings").addEventListener("click", openSettings);
+$("chip").addEventListener("click", openSettings);
 $("result-copy").addEventListener("click", copyResult);
 $("result-hide").addEventListener("click", hideResult);
 $("btn-minimise").addEventListener("click", () => Window.Minimise());
@@ -271,16 +197,22 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// A setting changed (in the settings window).
+Events.On("transpane:ui", (ev) => applyUI(ev.data));
+
 // The system-wide shortcut (Go binds it at startup and tells us).
 Events.On("transpane:translate", () => translate({ fromShortcut: true }));
 Events.On("transpane:hotkey", (ev) => {
   if (!ui) return;
+  const wasOK = ui.hotkeyStatus?.ok;
   ui.hotkeyStatus = ev.data;
+  // Fixed in the settings: drop the old error.
+  if (ev.data?.ok && wasOK === false && $("status").classList.contains("error")) $("status").hidden = true;
   showHotkeyStatus();
 });
 
 // The panel's text may take at most ~40 % of the screen; it scrolls beyond.
 document.documentElement.style.setProperty("--result-max", `${Math.round(screen.availHeight * 0.4)}px`);
 
-applyUI(await Call.ByName("main.App.UI"));
+await applyUI(await Call.ByName("main.App.UI"));
 showHotkeyStatus();
