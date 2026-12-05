@@ -125,7 +125,7 @@ The UI is translated from day one. Languages: **English (`en`), French
 | `internal/hotkey` | X11 global shortcut without cgo (xgb): `Parse` ("Super+Shift+T"), `New` grabs the key's keycode in **every layout group** on the default screen's root (sync grab: a press that is not the shortcut in the active group, read with `XkbGetState`, is replayed to the focused window), every CapsLock/NumLock variant, re-grab on `MappingNotify`; `ErrTaken`, `ErrInvalid` | tested (keymap fixture of us + fr bépo; real X server: double grab, XTEST press with `TRANSPANE_X11_KEYS=1`) |
 | `internal/pipeline` | `Pipeline.Run` = `Recognize` (OCR, `ErrNoText`) + `Translate` (DeepL), with timings; `SameText`, `OCROptions` (OCR language from the config / DeepL source), `TranslateOptions`; shared by the GUI and the CLI | tested (fake OCR + httptest) |
 | `main.go`, `app.go`, `hotkey.go`, `focus_gtk3.go`, `window_*.go`, `frontend/` | GUI (steps 1–3): frameless transparent window, Translate = capture in memory → pipeline → result panel (Go grows the window for it, below the area or above the title bar near the bottom of the screen: `ShowPanel`/`HidePanel`), copy/hide buttons, busy state, translated errors (`errors.go`: `captureError`, `translateError`, `withCode`; `err.cause.code` → `error.<code>`), global shortcut, no focus stealing | steps 1–3 done on the author's Xfce; Windows untested |
-| `settings.go`, `settings_window.go`, `placement.go`, `frontend/settings.*`, `frontend/common.js`, `frontend/base.css` | Step 4: settings window, shortcut editor, saved window position and size | implemented, to be tested on Xfce |
+| `settings.go`, `settings_window.go`, `placement.go`, `frontend/settings.*`, `frontend/common.js`, `frontend/base.css` | Step 4: settings window, shortcut editor, saved window position and size | done on the author's Xfce; Windows untested |
 
 OCR settings validated on a real YouTube subtitle capture: `subtitles` mode,
 `--psm 6`, confidence thresholds 35 (word) / 50 (line mean). The
@@ -225,7 +225,7 @@ Tesseract 5.3.4.
      when `Grab` hides and shows the window again) and showing the result
      never activate transpane's window; the user must be able to keep
      using the player's own keys (space to pause…) right after.
-   **Implemented** (to be tested by the author on Xfce). How it works:
+   How it works (step 3):
    - The capture stays in memory; `debug.save_captures` (config, off by
      default) also writes it to `UserCacheDir/transpane/captures/`. No
      DeepL key yet in the settings (step 4): the error details give the
@@ -281,7 +281,7 @@ Tesseract 5.3.4.
      one has negative coordinates. Replace the `-1` sentinel with an
      explicit "position saved" flag (or pointer), and if the saved
      position is no longer on any connected monitor, centre the window.
-   **Implemented** (to be tested by the author on Xfce). How it works:
+   **Done** (PR #2, squash-merged); Windows untested. How it works:
    - The settings are a **second Wails window** (`settings.html`,
      decorated, `AlwaysOnTop` so the main window does not cover it),
      created on demand by `App.OpenSettings` (gear or chip), single
