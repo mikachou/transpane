@@ -5,6 +5,11 @@
 > [Sottovoce](https://github.com/mikachou/sottovoce), a browser extension
 > that fits the same need better.
 
+![transpane over a scene of Tears of Steel: the English subtitle is read and translated into French](docs/screenshot.png)
+
+<sub>Screenshot: *Tears of Steel* © Blender Foundation
+([mango.blender.org](https://mango.blender.org)), CC BY 3.0.</sub>
+
 A transparent, always-on-top window that you place over any text on screen
 (subtitles, images, apps) to translate it with DeepL in one click.
 
