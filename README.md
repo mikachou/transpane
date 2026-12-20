@@ -1,15 +1,19 @@
 # transpane
 
+> **This prototype is no longer developed.** It works on the author's Linux
+> desktop (Xfce, X11) and was never tested on Windows. Its successor is
+> [Sottovoce](https://github.com/mikachou/sottovoce), a browser extension
+> that fits the same need better.
+
 A transparent, always-on-top window that you place over any text on screen
 (subtitles, images, apps) to translate it with DeepL in one click.
 
-**Status: work in progress.** Translate (button or Super+Shift+T, which works
-while another window has the focus) captures the area, reads its text with
-Tesseract and shows DeepL's translation under the window. The settings
-window (gear button, or the language chip) holds the DeepL key (with a Test
-button showing this month's usage), the languages, formality, glossary, the
-OCR language and the Translate shortcut. The window's position and size are
-remembered.
+Translate (button or Super+Shift+T, which works while another window has
+the focus) captures the area, reads its text with Tesseract and shows
+DeepL's translation under the window. The settings window (gear button, or
+the language chip) holds the DeepL key (with a Test button showing this
+month's usage), the languages, formality, glossary, the OCR language and
+the Translate shortcut. The window's position and size are remembered.
 
 ## Requirements
 
@@ -61,3 +65,7 @@ GNU make is installed.
 go run ./cmd/transpane-cli -image capture.png -lang deu
 go run ./cmd/transpane-cli -image capture.png -translate -target FR
 ```
+
+## Licence
+
+[MIT](LICENSE) © 2026 Michael Schuh.
