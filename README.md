@@ -1,9 +1,7 @@
 # transpane
 
 > **This prototype is no longer developed.** It works on the author's Linux
-> desktop (Xfce, X11) and was never tested on Windows. Its successor is
-> [Sottovoce](https://github.com/mikachou/sottovoce), a browser extension
-> that fits the same need better.
+> desktop (Xfce, X11) and was never tested on Windows.
 
 ![transpane over a scene of Tears of Steel: the English subtitle is read and translated into French](docs/screenshot.png)
 
