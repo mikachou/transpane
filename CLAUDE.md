@@ -1,8 +1,7 @@
 # transpane — notes for Claude
 
-**Development has stopped** (December 2026): the author moved on to
-[Sottovoce](https://github.com/mikachou/sottovoce). The repository is kept
-as a finished prototype (steps 1–4 done on Xfce; steps 5–6 and the Windows
+**Development has stopped** (December 2026). The repository is kept as a
+finished prototype (steps 1–4 done on Xfce; steps 5–6 and the Windows
 tests were never done). The mockup link below is private to the author.
 
 This file sums up the decisions made with the author (mikachou) while
